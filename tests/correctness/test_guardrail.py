@@ -49,6 +49,7 @@ def _rich_dict():
 # ── сэмплы валидных аргументов (валидные — чтобы операция дошла до своего заряда, а не упала на типе) ──
 
 _BUILTIN_ARGS = {
+    "dir": ([],), "hasattr": ([], "append"),
     "abs": (-1,), "all": ([1],), "any": ([1],), "bin": (5,), "bool": (1,), "chr": (65,),
     "divmod": (7, 2), "float": (1,), "hash": (1,), "hex": (255,), "id": (object(),),
     "int": ("5",), "len": ([1, 2],), "print": ("x",), "max": (1, 2), "min": (1, 2), "oct": (8,), "ord": ("a",),
@@ -282,7 +283,7 @@ class TestGuardrailNothingFree(unittest.TestCase):
                     s = Serotonin(1)
                     ev = Evaluator(s)
                     try:
-                        r = table[attr](ev, list(_STATIC_ARGS[key]), {})
+                        r = table[attr](s, list(_STATIC_ARGS[key]), {})
                     except TyphonError as e:
                         self.assertEqual(e.kind, ErrorKind.BURNOUT,
                                          "%s.%s: ошибка %s, ждали выгорание" % (tname, attr, e.kind))

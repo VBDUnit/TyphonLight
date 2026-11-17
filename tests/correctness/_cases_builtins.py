@@ -12,6 +12,8 @@
 """
 
 СЛУЧАИ = {
+    "builtin.dir": ["'append' in dir([])"],
+    "builtin.hasattr": ["hasattr([], 'append')", "hasattr(1, 'missing')"],
     # ── преобразования и числа ──
     "builtin.abs": ["abs(-5)", "abs(5)", "abs(-1.5)", "abs(0)"],
     "builtin.bin": ["bin(5)", "bin(0)", "bin(-5)"],

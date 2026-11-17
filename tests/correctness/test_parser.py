@@ -416,7 +416,7 @@ class TestSyntaxErrors(unittest.TestCase):
         tree("return 5")
 
     def test_unsupported_import(self):
-        self._bad("import os")
+        self._bad("def f(): import math")
 
     def test_unclosed_paren(self):
         self._bad("(1 + 2")

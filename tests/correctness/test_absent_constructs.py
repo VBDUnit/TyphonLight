@@ -38,13 +38,10 @@ class AbsentConstructMessages(unittest.TestCase):
     #
     # `return` и `global` вне функции по-прежнему отвергаются — но не как «конструкции нет»,
     # а с объяснением, где они уместны. Это проверяется отдельным тестом ниже.
-    WORDS = ("lambda", "class", "import", "from", "try", "except", "finally",
-             "raise", "with", "yield", "async", "await", "nonlocal", "assert")
+    WORDS = ("lambda", "class", "with", "yield", "async", "await", "nonlocal")
 
-    SAMPLES = ("lambda x: x", "class A:\n    1", "import math",
-               "from math import sqrt", "try:\n    1", "except E:\n    1", "finally:\n    1",
-               "raise E", "with f() as g:\n    1", "yield 5", "async def f():\n    1", "await x",
-               "nonlocal g", "assert 1 == 1")
+    SAMPLES = ("lambda x: x", "class A:\n    1", "with f() as g:\n    1",
+               "yield 5", "async def f():\n    1", "await x", "nonlocal g")
 
     def _fail(self, src):
         r = analyze(src, BIG)      # разбор — общая часть analyze и run, ошибка одна и та же
@@ -241,8 +238,6 @@ class AbsentConstructMessages(unittest.TestCase):
         нет_вообще = [
             ("class A", "class"), ("class A:", "class"),
             ("with a", "with"), ("with a as", "with"),
-            ("try:", "try"),
-            ("from os import", "import"),
             ("async def", "async"),
             ("nonlocal 5", "nonlocal"),
             ("f = lambda x", "lambda"), ("f = lambda :", "lambda"),
@@ -317,17 +312,14 @@ class AbsentConstructMessages(unittest.TestCase):
         # Разные конструкции — разные объяснения (у синонимов вроде import/from они совпадают
         # по существу, поэтому сверяем не поштучно, а по числу тем).
         messages = {self._fail(src).split(":", 1)[1].strip() for src in self.SAMPLES}
-        self.assertGreaterEqual(len(messages), 10)
+        self.assertGreaterEqual(len(messages), 6)
 
     def test_word_as_ordinary_name_still_works(self):
         # Главная опасность подсказки — ложные срабатывания. Эти слова НЕ являются ключевыми
         # для лексера, и код, который их так использует, обязан продолжать работать.
         for src, expected in (("class = 5\nclass", 5),
                               ("del = 7\ndel", 7),
-                              ("try = 1\ntry + 1", 2),
                               ("lambda = 2\nlambda * 3", 6),
-                              ("import = 4\nimport - 1", 3),
-                              ("assert = 1\nassert if assert else 0", 1),
                               ("d = {'class': 3}\nd['class']", 3),
                               ("def_count = 5\ndef_count", 5),
                               ("lambda_x = 1\nlambda_x", 1)):

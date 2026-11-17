@@ -156,7 +156,7 @@ class ГраницыЯзыка(unittest.TestCase):
         self.assertFalse(r.ok, "вложенное объявление принято — а функции только нулевого уровня")
 
     def test_no_default_values_or_stars(self):
-        for исходник in ("def f(x=1):\n    x", "def f(*a):\n    1", "def f(**k):\n    1"):
+        for исходник in ("def f(*a):\n    1", "def f(**k):\n    1"):
             r = _выполнить(исходник + "\n1")
             self.assertFalse(r.ok, "принято: %r" % исходник)
             # PYTHON_MISMATCH, а не SYNTAX: это правильный питоновский код, просто здесь
@@ -180,7 +180,7 @@ class ГраницыЯзыка(unittest.TestCase):
     def test_wrong_argument_count(self):
         r = _выполнить("def f(a, b):\n    a\nf(1)")
         self.assertFalse(r.ok)
-        self.assertIn("takes 2 positional", r.error.message)
+        self.assertIn("missing required argument", r.error.message)
 
     def test_arguments_are_passed_by_reference(self):
         """Передача по ссылке, как в Python: копирование сделало бы функции бесполезными
@@ -375,13 +375,10 @@ class ПлатаЗаТелоФункции(unittest.TestCase):
     def _тело(self, n, отступ):
         return "\n".join("%sa%d = 1" % (отступ, i) for i in range(n))
 
-    def test_redefinition_in_loop_pays_for_body(self):
-        def исходник(n):
-            return ("i = 0\nwhile i < %d:\n    def f():\n        return 1\n%s\n    f()\n    i += 1\n"
-                    % (self.ПОВТОРОВ, self._тело(n, "        ")))
-        мало, много = 50, 550
-        разница = self._расход(исходник(много)) - self._расход(исходник(мало))
-        self.assertGreaterEqual(разница, (много - мало) * self.ПОВТОРОВ)
+    def test_definition_in_loop_is_rejected(self):
+        r = _выполнить("while False:\n    def f(): return 1")
+        self.assertFalse(r.ok)
+        self.assertEqual(r.error.mismatch, "nested-def")
 
     def test_each_call_pays_for_locals(self):
         def исходник(n):

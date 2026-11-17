@@ -55,7 +55,7 @@ class ВстроенныеPython(unittest.TestCase):
     питонист знает, что `next` определён."""
 
     def test_python_builtins_are_blocked(self):
-        for имя in ("getattr", "next", "open", "ValueError", "__import__", "setattr"):
+        for имя in ("getattr", "next", "open", "ExceptionGroup", "__import__", "setattr"):
             r = _выполнить(имя)
             self.assertFalse(r.ok)
             self.assertEqual(r.error.kind, ErrorKind.PYTHON_MISMATCH, имя)

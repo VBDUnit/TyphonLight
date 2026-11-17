@@ -210,8 +210,8 @@ OMITTED = [
     ("вложенный def", "def f():\n    def g():\n        pass\n    pass"),
     ("lambda", "g = lambda x: x"),
     ("class", "class C:\n    pass"),
-    ("import", "import os"),
-    ("try", "try:\n    pass\nexcept:\n    pass"),
+    ("import-star", "from math import *"),
+    ("except-star", "try:\n    pass\nexcept* Exception:\n    pass"),
     ("with", "with x:\n    pass"),
 ]
 

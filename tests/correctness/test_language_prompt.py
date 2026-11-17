@@ -127,8 +127,8 @@ class ТекстСодержитТоЧтоНужно(unittest.TestCase):
         # Врезка стоит СРАЗУ после списка модулей, а не в конце: цепочка «импорта нет →
         # значит модулей нет» выглядит безупречно, пока кто-нибудь не скажет обратное
         # прямым текстом. В конце длинного текста она проскальзывает.
-        self.assertIn("is WRONG", self.текст)
-        доля = self.текст.index("is WRONG") / len(self.текст)
+        self.assertIn("built-in virtual modules", self.текст)
+        доля = self.текст.index("built-in virtual modules") / len(self.текст)
         self.assertLess(доля, 0.5,
                         "врезка про модули уехала во вторую половину текста (%.2f)" % доля)
 
@@ -325,7 +325,7 @@ class ОбещанноеРаботает(unittest.TestCase):
         # `def` из списка УБРАН: подпрограммы появились в языке, и отвергать их больше
         # незачем. Их поведение проверяется в `test_functions.py`.
         for исходник, слово in (("f = lambda x: x", "lambda"),
-                                ("try:\n    x=1\nexcept:\n    x=2", "try"),
+                                ("with x:\n    pass", "with"),
                                 ("class A:\n    pass", "class")):
             r = typhon_light.run(исходник, self.ЗАПАС, DANGER_run_in_current_process=True)
             self.assertFalse(r.ok)
