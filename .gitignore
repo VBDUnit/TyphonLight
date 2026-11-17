@@ -216,3 +216,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# TyphonLight local reports and internal materials
+test_report_*.txt
+private/

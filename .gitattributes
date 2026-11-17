@@ -1,0 +1,26 @@
+# Единые переводы строк во всём репозитории.
+# В паттернах TyphonRegex и в данных тестов встречаются переносы строк внутри тройных кавычек.
+# Если git на Windows перегонит LF→CRLF, символ \n в литерале станет \r\n и паттерн изменится.
+# Поэтому код и текстовые данные — в LF на любой ОС; скрипты Windows — в CRLF.
+
+# по умолчанию — нормализовать к LF
+* text=auto eol=lf
+
+# исходники и текстовые данные — строго LF
+*.py   text eol=lf
+*.md   text eol=lf
+*.txt  text eol=lf
+*.sh   text eol=lf
+*.json text eol=lf
+*.cfg  text eol=lf
+*.ini  text eol=lf
+
+# скрипты Windows — строго CRLF
+*.bat  text eol=crlf
+
+# бинарники не трогать
+*.png  binary
+*.jpg  binary
+*.pdf  binary
+*.zip  binary
+*.ico  binary
