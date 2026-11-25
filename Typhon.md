@@ -87,14 +87,14 @@ f-строки        f"{x}", f"{x:>10}", f"{x!r}", f"{x:05d}", f"{x:,}"
 методы          методы встроенных типов, как в Python
 подпрограммы    def с дефолтами, именованные аргументы, return, global
 исключения      try / except / else / finally, raise, assert
-интроспекция    dir(obj), hasattr(obj, name) по собственным таблицам
+интроспекция    dir(obj), hasattr(obj, name), getattr(obj, name[, default]) по собственным таблицам
 вывод           print
 ```
 
 Идентификаторы могут быть на любом языке: `счёт = 5` работает.
 
 **Встроенные функции** — без импорта: `abs all any bin bool bytes chr Decimal dict divmod
-dir enumerate eval exec exit float hash hasattr hex id int isinstance len list max min oct ord pow print
+dir enumerate eval exec exit float getattr hash hasattr hex id int isinstance len list max min oct ord pow print
 quit range repr reversed round set sorted str sum tuple type zip`; плюс `bytes.maketrans`,
 `dict.fromkeys`, `float.fromhex`, `str.maketrans`.
 
@@ -115,6 +115,11 @@ typhon_light.run("x = 40\nx + 2", 1_000_000).value       # 42
 ```
 
 `exit(значение)` завершает скрипт с этим значением — в том числе изнутри функции.
+
+В литералах списка и кортежа элементы перечисляются явно. При `[first, *xs]` или
+`(*rgb, 1.0)` сообщение указывает на `*`. Например, цвет с альфа-каналом можно
+собрать как `(rgb[0], rgb[1], rgb[2], 1.0)`. Распаковка цели `head, *tail = xs`
+поддерживается.
 
 ### Подпрограммы
 
@@ -213,7 +218,10 @@ hasattr([], "append")            # True; метод значением не ст
 `hasattr` проверяет декларацию, не читая свойство. Члены с `_` в начале **или конце**
 запрещены: `dir` их скрывает, `hasattr` возвращает `False`; прямой доступ запрещён.
 Имена переменных, параметров и псевдонимов этим правилом не ограничены.
-`getattr` отсутствует. Функции и методы не являются значениями.
+`getattr(obj, name)` читает объявленное значение по тому же списку, что и `obj.name`.
+Имя может быть вычислено. `getattr(obj, name, default)` использует `default` только для
+гостевого `AttributeError` при чтении. Все аргументы позиционные и вычисляются слева
+направо. Метод вызывается напрямую, например `obj.method(...)`.
 
 Исключение нельзя вернуть хосту как результат или передать через границу данных;
 передавайте `str(error)` либо допустимые данные из `error.args`. `SyntaxError` из
@@ -232,7 +240,7 @@ async, await
 nonlocal, except*, ExceptionGroup
 файлы, сеть, время, случайность
 аннотации типов, декораторы, else у цикла
-встроенные имена Python, которых нет в языке (getattr, next, open, …)
+встроенные имена Python, которых нет в языке (vars, next, open, …)
 ```
 
 Для псевдослучайных чисел в промпте предложен приём с синусом:
@@ -566,7 +574,7 @@ internal            ошибка самой библиотеки
 ### `python_mismatch` и признак
 
 Отдельный вид для кода, который верен в Python, но в этом языке заблокирован: `lambda`,
-относительный/звёздочный импорт, `getattr`, `'%d' % x`, `null` вместо `None` и т. п. У такой ошибки есть поле
+относительный/звёздочный импорт, `vars`, `'%d' % x`, `null` вместо `None` и т. п. У такой ошибки есть поле
 `mismatch` — короткий устойчивый признак того, чего именно не хватило (`lambda`, `import-relative`,
 `func-as-value`, `blocked-builtin`, `percent-format`, `literal-case`, …).
 

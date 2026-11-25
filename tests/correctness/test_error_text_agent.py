@@ -50,12 +50,12 @@ class ЖиваяПроба(unittest.TestCase):
 class ВстроенныеPython(unittest.TestCase):
     """Эталон, п. 8: имя, которое есть в Python, но нет здесь, — `blocked`, а не «not defined».
 
-    Прежнее решение («getattr → не определено, чтобы агент не отличал фильтр от опечатки»)
+    Прежнее решение («запрещённое имя не определено, чтобы агент не отличал фильтр от опечатки»)
     ОТМЕНЕНО. О `next` сказать «name 'next' is not defined» — ложь, выдающая подмену: каждый
     питонист знает, что `next` определён."""
 
     def test_python_builtins_are_blocked(self):
-        for имя in ("getattr", "next", "open", "ExceptionGroup", "__import__", "setattr"):
+        for имя in ("vars", "next", "open", "ExceptionGroup", "__import__", "setattr"):
             r = _выполнить(имя)
             self.assertFalse(r.ok)
             self.assertEqual(r.error.kind, ErrorKind.PYTHON_MISMATCH, имя)
