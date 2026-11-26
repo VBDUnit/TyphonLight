@@ -30,6 +30,7 @@ class LanguageExtensionsTest(unittest.TestCase):
                                  ('1 @ 2', 'matrix-multiplication')):
             with self.subTest(source=source):
                 self.assertEqual(run(source).error.mismatch, mismatch)
+        self.assertIn('Matrix multiplication with `@` is not available here. Only', run('1 @ 2').error.message)
         self.assertEqual(run('"@" # @').value, '@')
 
     def test_unpacking_in_calls_and_displays(self):

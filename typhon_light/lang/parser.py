@@ -659,10 +659,10 @@ class _Parser:
     def _parse_vararg(self, seen):
         token = self._advance()
         if token.value == "**" and self._at_type(Tok.NAME):
-            self._расхождение("star-args", "Use named parameters or a final `*rest`.",
+            self._расхождение("star-args", "Use named parameters or a final `*rest`",
                                token.position)
         if self._at_op(",") and self._peek(1).type == Tok.NAME:
-            self._расхождение("star-args", "Use named parameters or a final `*rest`.",
+            self._расхождение("star-args", "Use named parameters or a final `*rest`",
                                token.position)
         name = self._parse_parameter_name(seen)
         if self._at_op(":"):
@@ -672,14 +672,14 @@ class _Parser:
         if self._at_op(","):
             self._advance()
         if not self._at_op(")"):
-            self._расхождение("star-args", "`*rest` must be the last parameter here.")
+            self._расхождение("star-args", "`*rest` must be the last parameter here")
         return name
 
     def _parse_expr_or_assign(self):
         p = self._cur().position
         first = self._parse_testlist()
         if self._at_op("@="):
-            self._расхождение("matrix-assignment", "`@=` is not available here.")
+            self._расхождение("matrix-assignment", "`@=` is not available here")
         if self._at_op("="):
             targets = [first]
             while self._at_op("="):
@@ -899,7 +899,7 @@ class _Parser:
                         break
                     if t.value == "@":
                         self._расхождение("matrix-multiplication",
-                                           "Matrix multiplication with `@` is not available here.")
+                                           "Matrix multiplication with `@` is not available here")
                     op = self._advance().value
                     if op == "**":
                         right = self.parse_expr(lbp)        # правоассоциативно
