@@ -481,9 +481,10 @@ class TestStarUnpacking(unittest.TestCase):
         with self.assertRaises(TyphonError):
             tree("*a = x")               # звёздочка вне () или [] недопустима
 
-    def test_star_in_value_rejected(self):
-        with self.assertRaises(TyphonError):
-            tree("x = *a, b")            # распаковка-в-значение не поддержана
+    def test_star_in_tuple_value(self):
+        node = tree("x = *a, b").body[0].value
+        self.assertIsInstance(node, ast.Tuple)
+        self.assertIsInstance(node.elts[0], ast.Starred)
 
     def test_bare_star_expr_rejected(self):
         with self.assertRaises(TyphonError):
@@ -546,12 +547,14 @@ class TestKeywordArgs(unittest.TestCase):
         with self.assertRaises(TyphonError):
             tree("f(a.b=1)")
 
-    def test_call_unpacking_rejected(self):
-        # f(*args) / f(**kw) — распаковка аргументов в вызове намеренно НЕ поддержана
-        with self.assertRaises(TyphonError):
-            tree("f(*args)")
-        with self.assertRaises(TyphonError):
-            tree("f(**kw)")
+    def test_call_unpacking_and_invalid_order(self):
+        node = tree('f(*args, **options)').body[0].value
+        self.assertIsInstance(node.args[0], ast.Starred)
+        self.assertIsInstance(node.keywords[0], ast.MappingUnpack)
+        for source in ('f(**options, *args)', 'f(**options, 1)', 'f(*xs for xs in x)'):
+            with self.subTest(source=source):
+                with self.assertRaises(TyphonError):
+                    tree(source)
 
 
 if __name__ == "__main__":

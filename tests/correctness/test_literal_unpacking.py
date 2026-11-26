@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Dmitry Moskvin (VBDUnit)
-"""Диагностика звёздочки в литералах без расширения исполняемой грамматики."""
+"""Распаковка литералов в скрипте, строке и вложенном исходнике."""
 import unittest
 
 import typhon_light as typhon
@@ -15,24 +15,14 @@ def run(source):
 
 
 class LiteralUnpackingTest(unittest.TestCase):
-    def test_reports_the_star_in_the_script(self):
-        for source in ('result = [first, *xs]', 'result = (*rgb, 1.0)', 'result = (1, *xs,)',
-                       'result = [*xs]', 'result = [(1, *xs)]',
-                       'result = f"{  [2, *xs]}"', 'result = rf"""heading\n{[*xs]}"""',
-                       'result = f"{1:{[*xs]}}"', 'result = f"{f\'{[*xs]}\'}"'):
-            with self.subTest(source=source):
-                result = run(source)
-                self.assertFalse(result.ok)
-                self.assertEqual(result.error.kind, ErrorKind.PYTHON_MISMATCH, result.error)
-                self.assertEqual(result.error.mismatch, 'literal-unpacking')
-                self.assertIn('List the items explicitly', result.error.message)
-                self.assertIn('(rgb[0], rgb[1], rgb[2], 1.0)', result.error.message)
-                lines = source.splitlines()
-                self.assertEqual(tuple(result.error.position), (len(lines), lines[-1].index('*') + 1))
+    def test_list_tuple_and_fstring(self):
+        result = run('xs = [3, 4]\n[[0, *xs, 5], (*xs, 1), f"{  [2, *xs]}"]')
+        self.assertTrue(result.ok, result.error)
+        self.assertEqual(result.value, [[0, 3, 4, 5], (3, 4, 1), '[2, 3, 4]'])
 
-    def test_invalid_syntax_and_call_keep_their_diagnostics(self):
+    def test_invalid_syntax_has_a_syntax_error(self):
         for source in ('value = (*xs)', 'value = (*xs for xs in x)', 'value = [*xs for xs in x]',
-                       'value = [*]', 'value = [*xs 2]', 'value = (2 *)', 'value = max(*xs)'):
+                       'value = [*]', 'value = [*xs 2]', 'value = (2 *)', 'value = {*xs for xs in x}'):
             with self.subTest(source=source):
                 result = run(source)
                 self.assertFalse(result.ok)
@@ -47,21 +37,16 @@ label = "[*xs]"  # (*xs,)
         self.assertTrue(result.ok, result.error)
         self.assertEqual(result.value, [1, [2, 3], (6, 12), [42], '[*xs]'])
 
-    def test_nested_source_reports_both_locations_at_execution(self):
-        for name in ('eval', 'exec'):
-            with self.subTest(builtin=name):
-                result = run(f'xs = []\n{name}("bad = [1, *xs]")')
-                self.assertFalse(result.ok)
-                self.assertEqual(result.error.kind, ErrorKind.PYTHON_MISMATCH, result.error)
-                self.assertEqual(result.error.mismatch, 'literal-unpacking')
-                self.assertEqual(tuple(result.error.position), (2, 1))
-                self.assertIn(f'in the code passed to {name}() at line 1, column 11', result.error.message)
-
-                inactive = f'if False:\n    {name}("bad = [1, *xs]")\n42'
-                self.assertEqual(run(inactive).value, 42)
-                analysis = typhon.analyze(inactive, 10 ** 6, DANGER_run_in_current_process=True)
-                self.assertTrue(analysis.ok, analysis.error)
-                self.assertTrue(analysis.uses_dynamic)
+    def test_literal_in_nested_source(self):
+        result = run('xs = [3]\nexec("combined = [1, *xs]")\neval("(*combined,)")')
+        self.assertTrue(result.ok, result.error)
+        self.assertEqual(result.value, (1, 3))
+        source = 'if False:\n    eval("[*xs]")\n42'
+        self.assertEqual(run(source).value, 42)
+        analysis = typhon.analyze(source, 10 ** 6, DANGER_run_in_current_process=True)
+        self.assertTrue(analysis.ok, analysis.error)
+        self.assertFalse(analysis.uses_dynamic)
+        self.assertIn('xs', analysis.free)
 
     def test_parser_budget_can_run_out_before_the_diagnostic(self):
         source = '[1, *' + '(' * 25 + '2' + ')' * 25 + ']'

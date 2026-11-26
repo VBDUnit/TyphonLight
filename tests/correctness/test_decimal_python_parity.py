@@ -151,7 +151,7 @@ class СтрокаОшибкиИсполнения(unittest.TestCase):
     def test_function_as_value_names_the_line(self):
         for исходник, ждём in (
                 ("x = 1\ns = math.sqrt", "line 2: `math.sqrt` is a function, not a value"),
-                ("x = 1\ns = 'a'.upper", "line 2: `.upper` is a function, not a value")):
+                ("x = 1\ns = 'a'.upper", "line 2: `.upper` is a method of str, not a value")):
             with self.subTest(исходник=исходник):
                 r = run_proc(исходник, 10_000_000)
                 self.assertEqual(r.error.kind, ErrorKind.PYTHON_MISMATCH)

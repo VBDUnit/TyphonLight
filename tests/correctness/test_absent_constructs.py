@@ -208,7 +208,7 @@ class AbsentConstructMessages(unittest.TestCase):
         Без неё предыдущий тест можно было бы «починить», перестав помечать вообще всё.
         Здесь те же конструкции в ПРАВИЛЬНОЙ питоновской форме — они обязаны помечаться."""
         верно_в_python = [
-            ("def f(*a):\n    1", "star-args"),
+            ("def f(**a):\n    1", "star-args"),
             ("def f() -> int:\n    1", "annotation"),
             ("x: int = 1", "annotation"),
         ]

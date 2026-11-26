@@ -155,8 +155,8 @@ class ГраницыЯзыка(unittest.TestCase):
         r = _выполнить("def f():\n    def g():\n        1\n    1\nf()")
         self.assertFalse(r.ok, "вложенное объявление принято — а функции только нулевого уровня")
 
-    def test_no_default_values_or_stars(self):
-        for исходник in ("def f(*a):\n    1", "def f(**k):\n    1"):
+    def test_keyword_capture_and_keyword_only_rejected(self):
+        for исходник in ("def f(*, a):\n    1", "def f(**k):\n    1"):
             r = _выполнить(исходник + "\n1")
             self.assertFalse(r.ok, "принято: %r" % исходник)
             # PYTHON_MISMATCH, а не SYNTAX: это правильный питоновский код, просто здесь

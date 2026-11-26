@@ -355,9 +355,8 @@ class TestOperatorsEdge(unittest.TestCase):
         with self.assertRaises(TyphonError):
             tokenize(F(), "a ! b")
 
-    def test_at_is_error(self):
-        with self.assertRaises(TyphonError):
-            tokenize(F(), "@")
+    def test_at_operators(self):
+        self.assertEqual([t.value for t in toks("@ @=") if t.type == Tok.OP], ["@", "@="])
 
     def test_semicolon(self):
         self.assertEqual(pairs("a;b")[:3], [(Tok.NAME, "a"), (Tok.OP, ";"), (Tok.NAME, "b")])

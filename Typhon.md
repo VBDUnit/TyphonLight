@@ -98,9 +98,9 @@ dir enumerate eval exec exit float getattr hash hasattr hex id int isinstance le
 quit range repr reversed round set sorted str sum tuple type zip`; плюс `bytes.maketrans`,
 `dict.fromkeys`, `float.fromhex`, `str.maketrans`.
 
-**Модули `math` и `tre` — уже на месте, без импорта.** `math` повторяет питоновский модуль;
-`tre` — регулярные выражения ([TyphonRegex](#typhonregex)).
-`import math as m` и `from tre import compile as compile_pattern` разрешены на уровне
+`math` доступен сразу. Для регулярных выражений используйте `import re` ([TyphonRegex](#typhonregex)).
+Старые скрипты могут обращаться к тому же модулю по имени `tre`.
+`import math as m` и `from re import compile as compile_pattern` разрешены на уровне
 модуля, в том числе внутри его блоков. Это только виртуальные привязки: код хоста не
 загружается. Отсутствующий модуль даёт `ModuleNotFoundError`, публичный член — `ImportError`.
 Внутри `def`, включая вызванные оттуда `eval`/`exec`, импорт запрещён. Относительный,
@@ -116,10 +116,9 @@ typhon_light.run("x = 40\nx + 2", 1_000_000).value       # 42
 
 `exit(значение)` завершает скрипт с этим значением — в том числе изнутри функции.
 
-В литералах списка и кортежа элементы перечисляются явно. При `[first, *xs]` или
-`(*rgb, 1.0)` сообщение указывает на `*`. Например, цвет с альфа-каналом можно
-собрать как `(rgb[0], rgb[1], rgb[2], 1.0)`. Распаковка цели `head, *tail = xs`
-поддерживается.
+Распаковка `*` работает в вызовах, списках, кортежах и множествах. Например, `(*rgb, 1.0)` добавляет альфа-канал.
+При `f(**options)` каждый ключ — имя параметра, повтор даёт `TypeError`. В `{**defaults, **options}` последнее значение
+заменяет прежнее, а ключи подчиняются правилам словаря. В присваивании `head, *tail = xs` остаток собирается в список.
 
 ### Подпрограммы
 
@@ -142,7 +141,8 @@ def описать(ш, в):
 - Есть дефолты и именованные аргументы: `def f(x, step=1): return x + step`,
   `f(step=2, x=3)`. Дефолт вычисляется один раз при исполнении `def` и принадлежит
   текущему запуску. `dict(color="blue", width=2)` также поддерживается.
-- Нет `*args`, `**kwargs`, распаковки аргументов, декораторов и замыканий.
+- Последний параметр `*rest` собирает лишние позиционные аргументы в кортеж. Именованные параметры указываются явно.
+- Матричное умножение `@` получает адресную диагностику.
 - **Функция не является значением**: её нельзя положить в переменную, передать или вернуть —
   только вызвать.
 - Функции собираются до исполнения: объявленную ниже можно звать выше, передав все
@@ -288,7 +288,7 @@ nonlocal, except*, ExceptionGroup
 ## TyphonRegex
 
 Собственный движок регулярных выражений, написанный с нуля: разбор → дерево → компиляция в
-байткод → виртуальная машина с возвратами. Доступен и **внутри языка** (модуль `tre`), и
+байткод → виртуальная машина с возвратами. Доступен и **внутри языка** (`import re`, совместимое имя `tre`), и
 **хосту** (`typhon_light.tre`), с одинаковым поведением. Синтаксис и результаты совпадают с
 питоновским `re` везде, где `re` вообще умеет.
 
@@ -327,12 +327,12 @@ lookbehind              только фиксированной ширины
 ### Внутри языка
 
 ```
-tre.compile  tre.escape  tre.findall  tre.finditer  tre.fullmatch
-tre.match    tre.search  tre.split    tre.sub       tre.subn
-флаги        tre.I / IGNORECASE, M / MULTILINE, S / DOTALL, X / VERBOSE, A / ASCII
+re.compile  re.escape  re.findall  re.finditer  re.fullmatch
+re.match    re.search  re.split    re.sub       re.subn
+флаги        re.I / IGNORECASE, M / MULTILINE, S / DOTALL, X / VERBOSE, A / ASCII
 ```
 
-`Pattern` (результат `tre.compile`): методы `search match fullmatch findall finditer split
+`Pattern` (результат `re.compile`): методы `search match fullmatch findall finditer split
 sub subn`. Атрибута `.pattern` нет.
 
 `Match`: методы `group groups groupdict span start end expand`; поля `string pos endpos

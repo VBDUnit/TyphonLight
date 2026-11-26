@@ -48,8 +48,8 @@ class ПромптСобираетсяИзБелыхСписков(unittest.Test
             if "math." + имя not in текст:
                 пропало.append("math." + имя)
         for имя in R._RE_DISPATCH:
-            if "tre." + имя not in текст:
-                пропало.append("tre." + имя)
+            if "re." + имя not in текст:
+                пропало.append("re." + имя)
         self.assertEqual(пропало, [], "члены модулей, которых нет в промпте: %s" % пропало)
 
     def test_every_static_is_listed(self):
@@ -127,8 +127,9 @@ class ТекстСодержитТоЧтоНужно(unittest.TestCase):
         # Врезка стоит СРАЗУ после списка модулей, а не в конце: цепочка «импорта нет →
         # значит модулей нет» выглядит безупречно, пока кто-нибудь не скажет обратное
         # прямым текстом. В конце длинного текста она проскальзывает.
-        self.assertIn("built-in virtual modules", self.текст)
-        доля = self.текст.index("built-in virtual modules") / len(self.текст)
+        self.assertIn("Use `math` directly and `import re`", self.текст)
+        self.assertIn("`tre` remains available for existing scripts", self.текст)
+        доля = self.текст.index("Use `math` directly and `import re`") / len(self.текст)
         self.assertLess(доля, 0.5,
                         "врезка про модули уехала во вторую половину текста (%.2f)" % доля)
 
@@ -185,10 +186,8 @@ class ТекстСодержитТоЧтоНужно(unittest.TestCase):
         self.assertIn("Do not", self.текст)
         self.assertIn("micro-optimise", self.текст)
 
-    def test_tre_is_not_described_as_plain_re(self):
-        # «behaves like Python's re» — преуменьшение: у tre есть атомарные группы и
-        # притяжательные кванторы, то есть защита от катастрофического бэктрекинга.
-        self.assertIn("MORE THAN THE STANDARD `RE`", self.текст.upper())
+    def test_regex_syntax_is_documented(self):
+        self.assertIn("REGULAR EXPRESSIONS", self.текст)
         for конструкция in ("(?>", "a++", "(?R)", "(?1)"):
             self.assertIn(конструкция, self.текст,
                           "конструкция %s не описана" % конструкция)
