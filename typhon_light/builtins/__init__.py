@@ -592,7 +592,8 @@ def _extremum(ev, args, kwargs, name, want_max):
         if options:
             return options[0]
         _value_err("%s() iterable argument is empty" % name)
-    for x in items:
+    for index, x in enumerate(items, 1):
+        ev.serotonin.stress_magnitude(index, config.ITERATION_BITS)
         swap = ops.gt(ev.serotonin, x, best) if want_max else ops.lt(ev.serotonin, x, best)
         if swap:
             best = x

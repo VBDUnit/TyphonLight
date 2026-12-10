@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Dmitry Moskvin (VBDUnit)
 import unittest
+from unittest.mock import patch
 
 import typhon_light as typhon
 from typhon_light.errors import ErrorKind
+from typhon_light.evaluator import Evaluator
+from typhon_light.lang import parser
 from typhon_light.lang.lexer import tokenize
 from typhon_light.lang.parser import parse
 from typhon_light.serotonin import Serotonin
@@ -67,3 +70,27 @@ class AdjacentLiteralsTest(unittest.TestCase):
         result = typhon.run('while True:\n    x = "begin" f"{123}" "end"', 10000)
         self.assertEqual(result.error.kind, ErrorKind.BURNOUT)
         self.assertEqual(typhon.run('"o" "k"', 100000).value, 'ok')
+
+    def test_nested_format_fields_share_depth_in_both_phases(self):
+        source = 'f"{1:{2:{1}}}"'
+        with patch.object(parser, "depth_cost", wraps=parser.depth_cost) as depth:
+            parse(Serotonin(10000), tokenize(Serotonin(10000), source))
+            nested = max(call.args[0] for call in depth.call_args_list)
+            depth.reset_mock()
+            flat = 'f"{1}{2}{1}"'
+            parse(Serotonin(10000), tokenize(Serotonin(10000), flat))
+            self.assertGreaterEqual(nested, max(call.args[0] for call in depth.call_args_list) + 2)
+
+        depths = []
+        original = Evaluator._fstring
+
+        def observe(ev, node):
+            depths.append(ev.depth)
+            return original(ev, node)
+
+        with patch.object(Evaluator, "_fstring", observe):
+            result = run(source)
+        self.assertTrue(result.ok, result.error)
+        self.assertEqual(len(depths), 3)
+        self.assertLess(depths[0], depths[1])
+        self.assertLess(depths[1], depths[2])

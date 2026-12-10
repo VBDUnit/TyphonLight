@@ -1322,6 +1322,7 @@ class _Parser:
         depth = 0
         expr_end = None
         while i < n:
+            self.serotonin.stress(1)
             c = template[i]
             if c == "'" or c == '"':
                 i = self._skip_string(template, i, n, pos)
@@ -1344,6 +1345,7 @@ class _Parser:
                         and (i == start or template[i - 1] not in "=!<>:")):
                     k = i + 1
                     while k < n and template[k] in " \t":
+                        self.serotonin.stress(1)
                         k += 1
                     if k < n and template[k] in "}:!":
                         expr_end = i; break                  # отладочный '=' формы {expr=}
@@ -1356,7 +1358,9 @@ class _Parser:
         if term == "=":                                      # отладочная форма {expr=}
             marker = expr_end + 1                            # первый непробельный после '='
             while marker < n and template[marker] in " \t":
+                self.serotonin.stress(1)
                 marker += 1
+            self.serotonin.stress(marker - start)
             debug_literal = template[start:marker]           # «expr=» с пробелами как в исходнике
             conv, spec, j = self._read_conv_spec(template, marker, n, pos, position_at)
             if conv is None and spec is None:
@@ -1388,6 +1392,7 @@ class _Parser:
         if template[i + 1:i + 3] == q * 2:                   # тройная кавычка '''…''' / \"\"\"…\"\"\"
             j = i + 3
             while j < n:
+                self.serotonin.stress(1)
                 if template[j] == "\\":
                     j += 2; continue
                 if template[j:j + 3] == q * 3:
@@ -1396,6 +1401,7 @@ class _Parser:
             self._error("f-string: unterminated triple-quoted string", pos)
         j = i + 1                                            # одинарная/двойная
         while j < n:
+            self.serotonin.stress(1)
             cc = template[j]
             if cc == "\\":
                 j += 2; continue
@@ -1434,11 +1440,17 @@ class _Parser:
         i = start
         n = len(template)
         while i < n:
+            self.serotonin.stress(1)
             c = template[i]
             if c == "{":                                 # вложенное поле (без '{{'-экранирования:
                 if buf:                                  # литеральная '{' в указателе всё равно невалидна)
                     parts.append("".join(buf)); buf = []
-                field_parts, i = self._parse_fstring_field(template, i + 1, pos, position_at)
+                self.depth += 1
+                try:
+                    self.serotonin.stress(depth_cost(self.depth))
+                    field_parts, i = self._parse_fstring_field(template, i + 1, pos, position_at)
+                finally:
+                    self.depth -= 1
                 parts.extend(field_parts)
                 continue
             if c == "}":
@@ -1467,6 +1479,7 @@ class _Parser:
         """Раскрыть escape-последовательности в литеральной части f-строки (\\n, \\t, \\xHH…).
         Неизвестные escape оставляем как есть — это совпадает с поведением сырых строк для
         regex-подобных `\\d`, `\\w` и т.п."""
+        self.serotonin.stress(len(s))  # scan even when no escape needs decoding
         if "\\" not in s:
             return s
         out = []

@@ -97,6 +97,8 @@ def bind(serotonin, method_name, spec, args, kwargs, *, fill_defaults=False):
                 idx = i
                 break
         if idx is None:
+            # Even an empty signature formats the rejected guest name in the diagnostic.
+            serotonin.stress(len(key))
             _type_error("%s() got an unexpected keyword argument %r" % (method_name, key))
         if slots[idx] is not _UNSET:
             _type_error("%s() got multiple values for argument %r" % (method_name, key))

@@ -2,12 +2,14 @@
 # Copyright (c) 2026 Dmitry Moskvin (VBDUnit)
 import unittest
 from unittest.mock import patch
+from types import SimpleNamespace
 
 import typhon_light as typhon
 from typhon_light.errors import ErrorKind, TyphonError
 from typhon_light.lang.lexer import tokenize
 from typhon_light.serotonin import Serotonin
-from typhon_light.values import DANGER_codec as codec
+from typhon_light import builtins, config
+from typhon_light.values import DANGER_argbind as argbind, DANGER_codec as codec
 
 
 def run(source, budget=1_000_000):
@@ -93,3 +95,45 @@ class KeywordBuiltinsTest(unittest.TestCase):
         self.assertEqual(stopped.error.kind, ErrorKind.BURNOUT)
         self.assertFalse(stopped.output)
         self.assertEqual(typhon.run('max([],default=17)', 10000).value, 17)
+
+    def test_negative_magnitude_needs_no_copy(self):
+        class ObservedInt(int):
+            def __neg__(self):
+                raise AssertionError("negated the operand to measure its size")
+
+        left, right = Serotonin(1000), Serotonin(1000)
+        left.stress_magnitude(ObservedInt(-(1 << 300)), 13)
+        right.stress_magnitude(1 << 300, 13)
+        self.assertEqual(left.remaining, right.remaining)
+
+    def test_empty_signature_prepays_rejected_name(self):
+        class ObservedKey(str):
+            def __repr__(self):
+                raise AssertionError("formatted the name before paying for it")
+
+        with self.assertRaises(TyphonError) as failure:
+            argbind.bind(Serotonin(32), "f", (), (), {ObservedKey("name" * 25): 0})
+        self.assertEqual(failure.exception.kind, ErrorKind.BURNOUT)
+
+    def test_reduction_pays_even_with_a_free_comparator(self):
+        ev = SimpleNamespace(serotonin=Serotonin(64))
+        with patch.object(builtins.ops, "lt", return_value=False):
+            with self.assertRaises(TyphonError) as failure:
+                builtins._b_min(ev, (0,) * 128, {})
+        self.assertEqual(failure.exception.kind, ErrorKind.BURNOUT)
+
+    def test_loop_statement_dispatch_prices_repeated_visits(self):
+        visits = []
+        original = Serotonin.stress_magnitude
+
+        def observe(budget, value, threshold):
+            if threshold == config.ITERATION_BITS and value:
+                visits.append(value)
+            return original(budget, value, threshold)
+
+        for loop in ("for i in [3,2,1]: pass", "i=3\nwhile i: i-=1"):
+            with self.subTest(loop=loop), patch.object(Serotonin, "stress_magnitude", observe):
+                visits.clear()
+                result = run(loop + "\nelse: answer=42\nanswer")
+                self.assertEqual(result.value, 42, result.error)
+                self.assertIn([1, 2, 3], [visits[i:i + 3] for i in range(len(visits))])
