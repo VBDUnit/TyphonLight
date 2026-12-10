@@ -1260,6 +1260,8 @@ class _Parser:
 
     def _parse_fstring(self, is_raw, template, pos, body_position):
         # Index physical lines once. Nested format fields can be parsed out of order.
+        self.serotonin.stress(1)
+        self.serotonin.stress_magnitude(len(template), 25)
         self.serotonin.stress(len(template))
         starts = [0]
         for offset, char in enumerate(template):
@@ -1273,6 +1275,7 @@ class _Parser:
             column = body_position.column if line == 0 else 1
             return Position(body_position.line + line, column + offset - starts[line])
 
+        self.serotonin.stress(len(template))  # scan the template again to collect fields
         parts = []
         buf = []
         i = 0

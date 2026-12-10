@@ -17,6 +17,7 @@
 
 import functools
 
+from . import DANGER_argbind as _ab
 from . import DANGER_ops as ops
 from . import DANGER_dictionary as ddict
 from . import DANGER_set as sv
@@ -431,14 +432,12 @@ def _l_clear(serotonin, lst, *a):
 def _l_copy(serotonin, lst, *a):
     _need_args("copy", a, 0); ops.stress_traverse(serotonin, lst, 0); return list(lst)
 
-def _l_sort(serotonin, lst, *a):
-    if a:
-        raise TyphonError(ErrorKind.TYPE, "sort() arguments are restricted")
+def _l_sort(serotonin, lst, reverse=False):
     serotonin.stress(1)
     serotonin.stress_magnitude(len(lst), _ДЛИНА_БИТ)
     serotonin.stress(len(lst))
     key = functools.cmp_to_key(lambda x, y: ops._compare(serotonin, x, y, 0))
-    lst.sort(key=key)
+    lst.sort(key=key, reverse=ops.truthiness(serotonin, reverse))
     return None
 
 
@@ -1705,6 +1704,12 @@ def _dec_is_snan(serotonin, d, *a):
     _need_args("is_snan", a, 0); serotonin.stress(1); return d.is_snan()
 
 
+_METHOD_PARAMETERS = {
+    _by_decode: (_ab.opt("encoding", "utf-8"), _ab.opt("errors", "strict")),
+    _l_sort: (_ab.kw_only("reverse", False),),
+}
+
+
 _INT_METHODS = {"bit_length": _i_bit_length, "as_integer_ratio": _i_as_integer_ratio}
 
 _FLOAT_METHODS = {"is_integer": _f_is_integer, "hex": _f_hex, "as_integer_ratio": _f_as_integer_ratio}
@@ -1738,11 +1743,9 @@ def lookup(value, name):
         return None
     if name in _RAW_METHODS:                       # format: сырые (args, kwargs) — нужны именованные поля
         return lambda serotonin, args, kwargs: impl(serotonin, value, args, kwargs)
-    # str/list/tuple/dict пока именованных аргументов не принимают (spec=None): связыватель отвергнет
-    # kwargs той же чистой ошибкой, а позиционные пропустит как есть. Включить их по имени — дело
-    # будущего шага (дать им спецификации), это уже не ломает контракт.
-    from . import DANGER_argbind as _ab
-    return lambda serotonin, args, kwargs: impl(serotonin, value, *_ab.bind(serotonin, name, None, args, kwargs))
+    spec = _METHOD_PARAMETERS.get(impl)
+    return lambda serotonin, args, kwargs: impl(serotonin, value, *_ab.bind(serotonin, name, spec, args, kwargs))
+
 
 
 def member_read_lookup(value, name):

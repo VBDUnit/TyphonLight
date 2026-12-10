@@ -138,6 +138,8 @@ listed below. As on any shared server, a run here gets a fixed share of time and
 values          int, float, str, bytes, bool, none, Decimal
                 list, dict, set, tuple
 control         if / elif / else, for / else, while / else, break, continue, pass
+keywords        data.decode(encoding="utf-8", errors="replace"), items.sort(reverse=True),
+                min(items, default=None), max(items, default=None), enumerate(iterable=items, start=1)
                 ternary:  a if cond else b
 operators       + - * / // % **, comparisons, and / or / not, in / not in
                 bitwise:  & | ^ ~ << >>

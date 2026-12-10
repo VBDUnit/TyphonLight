@@ -32,6 +32,8 @@ typhon_light.tre.findall(r"\d+", "a1 b22 c333")                      # ['1', '22
 typhon_light.run('import re\nre.findall(r"\\d+", "a1 b22")', 1_000_000).value  # ['1', '22']
 ```
 
+В скриптах можно декодировать байты через `data.decode(errors="replace")`, сортировать список на месте через `rows.sort(reverse=True)` и нумеровать его через `enumerate(iterable=rows, start=1)`. Для пустой выборки `min(rows, default=None)` и `max(rows, default=None)` возвращают `None`.
+
 В скриптах доступны функции с дефолтами и именованными аргументами, `dict(name=value)`,
 `dir`/`hasattr`/`getattr` по виртуальному интерфейсу и обычные `try/except/else/finally`, `raise`,
 `assert`. Импорт создаёт привязки только для виртуальных `math`, `re` и совместимого `tre`, без загрузки

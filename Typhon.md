@@ -271,7 +271,8 @@ nonlocal, except*, ExceptionGroup
   `Decimal` нет**, кроме случаев с точным ответом (`0 ** 0.5`, `x ** Infinity`, NaN). Отказ явный,
   с признаком `python_mismatch`; дробный ответ даёт `math`: `math.sqrt(x)`. `int()`, `float()` и
   `round()` от `Decimal` работают как в Python.
-- **`list.sort()` без аргументов.** Обратный порядок — `sorted(x, reverse=True)`.
+- `items.sort(reverse=True)` устойчиво сортирует список на месте. Параметр `key` не поддерживается.
+- `data.decode(encoding="utf-8", errors="replace")`, `enumerate(iterable=items, start=1)` и `min(items, default=None)` / `max(items, default=None)` принимают указанные имена.
 - **Присваивания срезу нет:** `x[0] = 9` работает, `x[1:3] = [8, 9]` — нет.
 - **Генераторное выражение вычисляется сразу, как список** — по цене списочного включения:
   `sum(x * x for x in xs)` работает, но `any(...)` проходит источник до конца. Без своих скобок

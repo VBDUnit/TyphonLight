@@ -1422,6 +1422,13 @@ def iter_elements(serotonin, value, контекст=None):
     _не_перечисляемое(value, контекст)
 
 
+def ensure_iterable(serotonin, value, context):
+    """Check the supported source types without taking a snapshot or consuming a lazy stream."""
+    serotonin.stress(1)
+    if not isinstance(value, (str, bytes, list, tuple, ddict.TyphonDict, sv.TyphonSet, _lazy.LazySeq)):
+        _не_перечисляемое(value, context)
+
+
 def _не_перечисляемое(value, контекст):
     """Отказ с указанием, КТО отказал и в каком аргументе.
 

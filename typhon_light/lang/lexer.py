@@ -65,6 +65,9 @@ class _Lexer:
             raise TyphonError(ErrorKind.INTERNAL, "source code must be a string", debug="лексеру нужен текст (str)")
         self.serotonin = serotonin
         # универсальные переводы строк: \r\n и одиночный \r -> \n (важно для Windows-исходников)
+        serotonin.stress(1)
+        serotonin.stress_magnitude(len(source), 25)
+        serotonin.stress(len(source))  # normalization scans the input before tokenization
         self.s = source.replace("\r\n", "\n").replace("\r", "\n")
         self.n = len(self.s)
         self.i = 0

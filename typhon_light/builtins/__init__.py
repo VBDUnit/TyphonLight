@@ -19,6 +19,7 @@ import struct
 
 from ..errors import TyphonError, ErrorKind
 from ..serotonin import stress_square
+from ..values import DANGER_argbind as _ab
 from ..values import DANGER_ops as ops
 from .. import config
 from ..values import DANGER_render as render
@@ -572,16 +573,26 @@ def _b_divmod(ev, args, kwargs):
     return ops.make_tuple(ev.serotonin, [q, r])
 
 
-def _extremum(ev, args, name, want_max):
+_EXTREMUM_OPTIONS = (_ab.kw_only("default", None),)
+
+
+def _extremum(ev, args, kwargs, name, want_max):
+    ev.serotonin.stress(1)
     _arity(name, args, 1, None)
+    options = _ab.bind(ev.serotonin, name, _EXTREMUM_OPTIONS, (), kwargs)
     if len(args) == 1:
-        items = list(ops.iter_elements(ev.serotonin, args[0]))
-        if not items:
-            _value_err("%s() iterable argument is empty" % name)
+        items = ops.iter_stream(ev.serotonin, args[0])
     else:
-        items = list(args)
-    best = items[0]
-    for x in items[1:]:
+        if options:
+            _type_err("Cannot specify a default for %s() with multiple positional arguments" % name)
+        items = iter(args)
+    try:
+        best = next(items)
+    except StopIteration:
+        if options:
+            return options[0]
+        _value_err("%s() iterable argument is empty" % name)
+    for x in items:
         swap = ops.gt(ev.serotonin, x, best) if want_max else ops.lt(ev.serotonin, x, best)
         if swap:
             best = x
@@ -589,11 +600,11 @@ def _extremum(ev, args, name, want_max):
 
 
 def _b_min(ev, args, kwargs):
-    _no_kwargs("min", kwargs); return _extremum(ev, args, "min", False)
+    return _extremum(ev, args, kwargs, "min", False)
 
 
 def _b_max(ev, args, kwargs):
-    _no_kwargs("max", kwargs); return _extremum(ev, args, "max", True)
+    return _extremum(ev, args, kwargs, "max", True)
 
 
 def _b_sum(ev, args, kwargs):
@@ -1030,15 +1041,19 @@ def _b_range(ev, args, kwargs):
     return _lazy.make_range(start, stop, step)
 
 
+_ENUMERATE_PARAMETERS = (_ab.req("iterable"), _ab.opt("start", 0))
+
+
 def _b_enumerate(ev, args, kwargs):
-    _arity("enumerate", args, 1, 2); _no_kwargs("enumerate", kwargs)
+    args = _ab.bind(ev.serotonin, "enumerate", _ENUMERATE_PARAMETERS, args, kwargs)
     start = 0
     if len(args) == 2:
         if not _is_int(args[1]):
             _type_err("enumerate() start must be an integer")
         start = int(args[1])
     ev.serotonin.stress(1)
-    return _lazy.make_enumerate(args[0], start)    # перечисляемость источника проверится при обходе
+    ops.ensure_iterable(ev.serotonin, args[0], "enumerate")
+    return _lazy.make_enumerate(args[0], start)
 
 
 def _b_zip(ev, args, kwargs):

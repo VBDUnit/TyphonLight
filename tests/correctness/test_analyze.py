@@ -265,6 +265,9 @@ class TestWalkerBurnsBeforeTheStackWall(unittest.TestCase):
             def stress(self, n):
                 pass
 
+            def stress_magnitude(self, value, floor_bits):
+                pass
+
         прежний = _sys.getrecursionlimit()
 
         def влезает(длина):

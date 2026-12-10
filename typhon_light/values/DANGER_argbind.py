@@ -13,7 +13,7 @@
 какой конкретный метод; конкретику несёт СПЕЦИФИКАЦИЯ параметров, которая живёт рядом с методом.
 
 Спецификация — список дескрипторов параметров по позиционному порядку. Дескриптор — кортеж
-(имя, можно_по_имени, обязательный, умолчание). Удобные конструкторы — req()/opt(). Спецификация
+(имя, можно_по_имени, обязательный, умолчание). Удобные конструкторы — req()/opt()/kw_only(). Спецификация
 None означает «метод именованных аргументов не принимает» (поведение как раньше): при kwargs — чистая
 ошибка, иначе позиционные проходят как есть.
 """
@@ -25,6 +25,7 @@ from ..errors import TyphonError, ErrorKind
 _АРГУМЕНТЫ_БИТ = 14
 
 _UNSET = object()
+_KEYWORD_ONLY = object()
 
 
 def req(name, kw_ok=True):
@@ -35,6 +36,11 @@ def req(name, kw_ok=True):
 def opt(name, default, kw_ok=True):
     """Необязательный параметр со значением по умолчанию."""
     return (name, kw_ok, False, default)
+
+
+def kw_only(name, default):
+    """Optional keyword-only slot in the same bound argument vector as req/opt."""
+    return (name, _KEYWORD_ONLY, False, default)
 
 
 def _type_error(msg):
@@ -60,6 +66,7 @@ def bind(serotonin, method_name, spec, args, kwargs, *, fill_defaults=False):
     serotonin.stress(1)                                  # пол: плата за сам шаг
     serotonin.stress_magnitude(len(args), _АРГУМЕНТЫ_БИТ)
     serotonin.stress(len(args))                          # позиционные
+    serotonin.stress_magnitude(len(kwargs), _АРГУМЕНТЫ_БИТ)
     serotonin.stress(len(kwargs))                        # именованные — отдельно   # самозаряд ∝ числу аргументов (kwargs — гостевые)
     if spec is None:
         if kwargs:
@@ -68,6 +75,10 @@ def bind(serotonin, method_name, spec, args, kwargs, *, fill_defaults=False):
 
     n = len(spec)
     serotonin.stress(n)  # слоты и обход сигнатуры — до выделения
+    for i in range(min(n, len(args))):
+        if spec[i][1] is _KEYWORD_ONLY:
+            _type_error("%s() takes at most %d positional arguments but %d were given"
+                        % (method_name, i, len(args)))
     if len(args) > n:
         _type_error("%s() got %d positional arguments, but takes at most %d"
                     % (method_name, len(args), n))
