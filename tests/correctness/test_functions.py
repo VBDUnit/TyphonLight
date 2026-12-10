@@ -155,15 +155,6 @@ class ГраницыЯзыка(unittest.TestCase):
         r = _выполнить("def f():\n    def g():\n        1\n    1\nf()")
         self.assertFalse(r.ok, "вложенное объявление принято — а функции только нулевого уровня")
 
-    def test_keyword_capture_and_keyword_only_rejected(self):
-        for исходник in ("def f(*, a):\n    1", "def f(**k):\n    1"):
-            r = _выполнить(исходник + "\n1")
-            self.assertFalse(r.ok, "принято: %r" % исходник)
-            # PYTHON_MISMATCH, а не SYNTAX: это правильный питоновский код, просто здесь
-            # его нет. Хост по этому виду копит опыт агента.
-            self.assertEqual(r.error.kind, ErrorKind.PYTHON_MISMATCH)
-            self.assertTrue(r.error.mismatch, "нет признака расхождения")
-
     def test_duplicate_parameter_is_rejected(self):
         # Иначе второй параметр молча затёр бы первый, и ошибка вылезла бы внутри тела,
         # далеко от причины.

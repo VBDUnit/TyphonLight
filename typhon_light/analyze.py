@@ -167,10 +167,12 @@ class _NameWalker:
             вложенный = _NameWalker(self.serotonin)
             вложенный.walk(node.body, False, deeper)
             глобальные = _собрать_global(self.serotonin, node.body)
+            self.serotonin.stress(len(node.params))
             локальные = (set(node.params) | (вложенный.assigns - глобальные))
-            if node.vararg is not None:
-                self.serotonin.stress(len(node.vararg))
-                локальные.add(node.vararg)
+            for collector in (node.vararg, node.kwarg):
+                if collector is not None:
+                    self.serotonin.stress(len(collector))
+                    локальные.add(collector)
             self.locals |= локальные
             self.functions.update(вложенный.functions)
             self.uses_dynamic = self.uses_dynamic or вложенный.uses_dynamic

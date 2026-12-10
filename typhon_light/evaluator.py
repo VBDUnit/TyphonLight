@@ -73,16 +73,11 @@ class _Функция(object):
     Хранится в отдельной таблице, а не в пространстве имён: имя функции нельзя положить в
     переменную, передать аргументом или вернуть — только вызвать. Держи мы её в `names`,
     `f` без скобок вернуло бы объект, и пришлось бы объяснять, что это за значение."""
-    __slots__ = ("имя", "параметры", "тело", "pos", "присваиваемые", "из_вложенного", "default_exprs", "defaults", "node")
+    __slots__ = ("node", "присваиваемые", "из_вложенного", "defaults")
 
-    def __init__(self, имя, параметры, тело, pos, из_вложенного=False):
-        self.default_exprs = []
+    def __init__(self, node, из_вложенного=False):
+        self.node = node
         self.defaults = None
-        self.node = None
-        self.имя = имя
-        self.параметры = параметры
-        self.тело = тело
-        self.pos = pos
         self.присваиваемые = None     # имена, которым тело присваивает; собираются один раз
         # Объявлена кодом из eval/exec: строки её тела считаются от начала вложенного текста,
         # и ошибке в теле строку даёт инструкция скрипта с вызовом.
@@ -254,10 +249,7 @@ class Evaluator:
     def _объявить(self, stmt):
         self.serotonin.stress(_ЦЕНА_ОБЪЯВЛЕНИЯ)
         self.serotonin.stress(len(stmt.params))
-        self.функции[stmt.name] = _Функция(stmt.name, stmt.params, stmt.body, stmt.pos,
-                                           из_вложенного=self.вложенный_прогон > 0)
-        self.функции[stmt.name].default_exprs = stmt.defaults
-        self.функции[stmt.name].node = stmt
+        self.функции[stmt.name] = _Функция(stmt, из_вложенного=self.вложенный_прогон > 0)
 
     def _exec_funcdef(self, stmt):
         function = self.функции.get(stmt.name)
@@ -384,23 +376,13 @@ class Evaluator:
         с лёгким, а раздельные счётчики эту разницу скрывали бы: каждый видел бы
         свою половину, а питоновский стек платит за произведение."""
         from .values.DANGER_argbind import bind_function
-        vararg = функция.node.vararg
-        аргументы, rest = bind_function(
-            self.serotonin, функция.имя, функция.параметры, функция.default_exprs,
-            функция.defaults, аргументы, kwargs or {}, variadic=vararg is not None)
-        self.serotonin.stress(1)                              # пол: плата за сам вызов
-        self.serotonin.stress(len(функция.параметры))         # раскладка аргументов по именам
-        локальные = dict(zip(функция.параметры, аргументы))
-        if vararg is not None:
-            self.serotonin.stress(1)
-            self.serotonin.stress(len(vararg))
-            локальные[vararg] = rest
+        локальные = bind_function(self.serotonin, функция.node, функция.defaults, аргументы, kwargs or {})
         # Имена, которым в теле ПРИСВАИВАЮТ, считаются локальными с самого начала — как в
         # Python, где это решает компилятор. Без предварительного сбора рецепт про `global`
         # не сработал бы: `_name` не знал бы, что имя присваивается ниже по телу, и выдал
         # бы обычное «имя не определено» вместо объяснения.
         if функция.присваиваемые is None:
-            функция.присваиваемые = frozenset(self._имена_присваиваемые(функция.тело))
+            функция.присваиваемые = frozenset(self._имена_присваиваемые(функция.node.body))
         присваиваемые = функция.присваиваемые
         # Множество локальных собирается заново на КАЖДЫЙ вызов, и его размер задан телом, а не
         # работой вызова: функция с тысячами присваиваний и `return` в первой строке иначе
@@ -419,7 +401,7 @@ class Evaluator:
         try:
             self.serotonin.stress(depth_cost(self.depth))
             результат = None
-            for stmt in функция.тело:
+            for stmt in функция.node.body:
                 значение = self._exec(stmt)
                 # Без `return` значением становится последнее ВЫРАЖЕНИЕ — как у скрипта
                 # целиком. Это уже конвенция языка, и функция ей следует.

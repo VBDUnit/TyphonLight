@@ -192,8 +192,9 @@ def other():
 global counter         inside a function: write to an outer variable
 ```
 
-Named subroutines support defaults, named arguments, and a final `*rest` that
-collects extra positional arguments as a tuple. For calls, use
+In `def f(a, *rest, width=2, color, **options)`, rest is a tuple, width and color
+are passed by name, and options collects other names in a fresh dict. Use a bare
+`*` to require names without collecting extra positions. For calls, use
 `f(*items, **options)`. Named argument keys are strings and each name may occur once.
 Build collections with `[*items]`, `(*items,)`, `{*items}` and `{**options}`.
 A later dictionary entry replaces an earlier value for the same key.

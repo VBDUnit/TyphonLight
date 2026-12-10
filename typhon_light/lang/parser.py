@@ -569,7 +569,7 @@ class _Parser:
     def _parse_funcdef(self):
         """`def имя(параметры):` — объявление подпрограммы.
 
-        Именованные параметры с дефолтами и завершающий `*rest`.
+        Позиционные и именованные параметры, умолчания и сбор лишних аргументов.
         Цель языка — процедурное программирование в духе VB6, а не питоновский зоопарк;
         каждая добавленная форма расширяет поверхность, которую надо охранять."""
         if getattr(self, "_внутри_функции", False) or self.depth:
@@ -587,28 +587,7 @@ class _Parser:
             self._error("invalid syntax: expected a function name after 'def'", p)
         имя = self._advance().value
         self._expect_op("(")
-        параметры = []
-        умолчания = []
-        есть_умолчание = False
-        vararg = None
-        увиденные = set()        # проверка повтора — по множеству: по списку она квадратична
-        while not self._at_op(")"):
-            if self._at_op("*") or self._at_op("**"):
-                vararg = self._parse_vararg(увиденные)
-                break
-            имя_параметра = self._parse_parameter_name(увиденные)
-            умолчание = None
-            if self._at_op("="):
-                self._advance()
-                умолчание = self.parse_expr()
-                есть_умолчание = True
-            elif есть_умолчание:
-                self._error("non-default argument follows default argument")
-            умолчания.append(умолчание)
-            параметры.append(имя_параметра)
-            if not self._at_op(","):
-                break
-            self._advance()
+        params, defaults, positional_count, vararg, kwarg = self._parse_parameters()
         self._expect_op(")")
         # Стрелка `->` лексеру неизвестна — он видит `-` и `>` по отдельности, поэтому
         # проверяем пару. Иначе отказ был бы «ожидалось ':'» — верно по букве и
@@ -630,7 +609,7 @@ class _Parser:
             тело = self._parse_suite()
         finally:
             self._внутри_функции = False
-        return self._new(ast.FunctionDef, имя, параметры, тело, умолчания, vararg, pos=p)
+        return self._new(ast.FunctionDef, имя, params, тело, defaults, positional_count, vararg, kwarg, pos=p)
 
     def _parse_parameter_name(self, seen):
         token = self._cur()
@@ -641,26 +620,61 @@ class _Parser:
         if name in seen:
             self._error("duplicate argument '%s' in function definition" % name, token.position)
         seen.add(name)
+        if self._at_op(":"):
+            if self._peek(1).type == Tok.NAME:
+                self._расхождение(*_АННОТАЦИЯ_ТИПА)
+            self._error("expected a type after ':'")
         return name
 
-    def _parse_vararg(self, seen):
-        token = self._advance()
-        if token.value == "**" and self._at_type(Tok.NAME):
-            self._расхождение("star-args", "Use named parameters or a final `*rest`",
-                               token.position)
-        if self._at_op(",") and self._peek(1).type == Tok.NAME:
-            self._расхождение("star-args", "Use named parameters or a final `*rest`",
-                               token.position)
-        name = self._parse_parameter_name(seen)
-        if self._at_op(":"):
-            self._расхождение(*_АННОТАЦИЯ_ТИПА)
-        if self._at_op("="):
-            self._error("var-positional argument cannot have a default value")
-        if self._at_op(","):
+    def _parse_parameters(self):
+        params, defaults = [], []
+        seen = set()
+        positional_count = None
+        vararg = kwarg = None
+        seen_default = False
+        while not self._at_op(")"):
+            self.serotonin.stress(1)
+            token = self._cur()
+            if self._at_op("**"):
+                self._advance()
+                kwarg = self._parse_parameter_name(seen)
+                if self._at_op("="):
+                    self._error("var-keyword argument cannot have a default value")
+                if self._at_op(","):
+                    self._advance()
+                if not self._at_op(")"):
+                    self._error("no parameters may follow a var-keyword parameter")
+                break
+            if self._at_op("*"):
+                if positional_count is not None:
+                    self._error("only one * is allowed in a function signature", token.position)
+                positional_count = len(params)
+                self._advance()
+                if self._at_op(","):
+                    self._advance()
+                    if not self._at_type(Tok.NAME):
+                        self._error("named arguments must follow bare *", self._cur().position)
+                    continue
+                vararg = self._parse_parameter_name(seen)
+                if self._at_op("="):
+                    self._error("var-positional argument cannot have a default value")
+            else:
+                parameter = self._parse_parameter_name(seen)
+                default = None
+                if self._at_op("="):
+                    self._advance()
+                    default = self.parse_expr()
+                    seen_default = True
+                elif positional_count is None and seen_default:
+                    self._error("non-default argument follows default argument", token.position)
+                params.append(parameter)
+                defaults.append(default)
+            if not self._at_op(","):
+                break
             self._advance()
-        if not self._at_op(")"):
-            self._расхождение("star-args", "`*rest` must be the last parameter here")
-        return name
+        if positional_count is None:
+            positional_count = len(params)
+        return params, defaults, positional_count, vararg, kwarg
 
     def _parse_expr_or_assign(self):
         p = self._cur().position

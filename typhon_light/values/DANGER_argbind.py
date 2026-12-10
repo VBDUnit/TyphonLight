@@ -19,6 +19,7 @@ None означает «метод именованных аргументов �
 """
 
 from ..errors import TyphonError, ErrorKind
+from . import DANGER_dictionary as ddict
 
 # Порог гейта по числу аргументов вызова. Типично единицы, тяжело-честно сотни.
 # Порог 14 бит (16384) — выше любого честного вызова.
@@ -47,7 +48,7 @@ def _type_error(msg):
     raise TyphonError(ErrorKind.TYPE, msg, guest_type='TypeError')
 
 
-def bind(serotonin, method_name, spec, args, kwargs, *, fill_defaults=False):
+def bind(serotonin, method_name, spec, args, kwargs, *, fill_defaults=False, extra_keywords=None):
     """Связать позиционные `args` и именованные `kwargs` в плоский кортеж позиционных по `spec`.
 
     spec=None → метод не принимает именованные: при непустых kwargs — чистая ошибка, иначе args как есть.
@@ -97,8 +98,10 @@ def bind(serotonin, method_name, spec, args, kwargs, *, fill_defaults=False):
                 idx = i
                 break
         if idx is None:
-            # Even an empty signature formats the rejected guest name in the diagnostic.
             serotonin.stress(len(key))
+            if extra_keywords is not None:
+                ddict.__safe__set__(extra_keywords, key, val)
+                continue
             _type_error("%s() got an unexpected keyword argument %r" % (method_name, key))
         if slots[idx] is not _UNSET:
             _type_error("%s() got multiple values for argument %r" % (method_name, key))
@@ -110,6 +113,8 @@ def bind(serotonin, method_name, spec, args, kwargs, *, fill_defaults=False):
         if slots[i] is not _UNSET:
             last = i
         elif required:
+            if _kw_ok is _KEYWORD_ONLY:
+                _type_error("%s() missing required keyword-only argument %r" % (method_name, name))
             _type_error("%s() missing required argument %r" % (method_name, name))
 
     out = []
@@ -121,33 +126,49 @@ def bind(serotonin, method_name, spec, args, kwargs, *, fill_defaults=False):
 _PENDING_DEFAULT = object()
 
 
-def bind_function(serotonin, name, params, expressions, defaults, args, kwargs, *, variadic=False):
-    """Тот же связыватель, но полный кадр и явное состояние ещё не исполненного def."""
+def bind_function(serotonin, definition, defaults, args, kwargs):
+    """Build the callee's frame from its declaration and its evaluated defaults."""
     serotonin.stress(1)
+    params = definition.params
     serotonin.stress(len(params))
     spec = []
     for i, parameter in enumerate(params):
         serotonin.stress(1)
         serotonin.stress(len(parameter))
-        if expressions[i] is None:
-            spec.append(req(parameter))
+        kind = True if i < definition.positional_count else _KEYWORD_ONLY
+        if definition.defaults[i] is None:
+            spec.append(req(parameter, kind))
         else:
-            spec.append(opt(parameter, _PENDING_DEFAULT if defaults is None else defaults[i]))
+            default = _PENDING_DEFAULT if defaults is None else defaults[i]
+            spec.append(opt(parameter, default, kind))
+
     fixed = args
-    if variadic and len(args) > len(params):
-        serotonin.stress(len(params))
-        fixed = args[:len(params)]
-    result = bind(serotonin, name, spec, fixed, kwargs, fill_defaults=True)
-    for value in result:
+    if definition.vararg is not None and len(args) > definition.positional_count:
+        serotonin.stress(definition.positional_count)
+        fixed = args[:definition.positional_count]
+    extras = ddict.new(serotonin) if definition.kwarg is not None else None
+    values = bind(serotonin, definition.name, spec, fixed, kwargs, fill_defaults=True,
+                  extra_keywords=extras)
+    for value in values:
         serotonin.stress(1)
         if value is _PENDING_DEFAULT:
             raise TyphonError(ErrorKind.NAME,
-                             "default arguments of %s are not initialized; execute its def first "
-                             "or pass every argument explicitly" % name, guest_type='NameError')
-    rest = ()
-    if len(fixed) < len(args):
-        serotonin.stress(len(args) - len(fixed))
-        tail = args[len(fixed):]
-        serotonin.stress(len(tail))
-        rest = tuple(tail)
-    return result, rest
+                              "default arguments of %s are not initialized; execute its def first "
+                              "or pass every argument explicitly" % definition.name, guest_type='NameError')
+    serotonin.stress(len(params))
+    frame = dict(zip(params, values))
+    if definition.vararg is not None:
+        serotonin.stress(len(definition.vararg))
+        rest = ()
+        if len(fixed) < len(args):
+            tail_count = len(args) - len(fixed)
+            serotonin.stress_magnitude(tail_count, _АРГУМЕНТЫ_БИТ)
+            serotonin.stress(tail_count)
+            tail = args[len(fixed):]
+            serotonin.stress(len(tail))
+            rest = tuple(tail)
+        frame[definition.vararg] = rest
+    if definition.kwarg is not None:
+        serotonin.stress(len(definition.kwarg))
+        frame[definition.kwarg] = extras
+    return frame

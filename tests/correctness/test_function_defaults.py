@@ -34,7 +34,7 @@ class FunctionDefaults(unittest.TestCase):
     def test_binder_has_own_charge(self):
         from typhon_light.values.DANGER_argbind import bind_function
         with self.assertRaises(TyphonError) as cm:
-            bind_function(Serotonin(0), 'f', [], [], None, [], {})
+            bind_function(Serotonin(0), None, None, [], {})
         self.assertEqual(cm.exception.kind, ErrorKind.BURNOUT)
 
     def test_error_binding_evaluates_all_arguments_once(self):
