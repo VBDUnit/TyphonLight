@@ -103,6 +103,9 @@ class TestProbeWrite(unittest.TestCase):
     def test_augmented_on_writable(self):
         self.assertEqual(run('probe.b = 10\nprobe.b += 3\nprobe.b'), 13)
 
+    def test_augmented_property_reads_before_rhs(self):
+        self.assertEqual(run('def rhs(): probe.b = 100; return 5\nprobe.b += rhs()\nprobe.b'), 7)
+
     def test_augmented_on_readonly_fails(self):
         with self.assertRaises(TyphonError) as cm:
             run('probe.c += 1')                                # c читается, но не пишется

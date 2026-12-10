@@ -198,6 +198,8 @@ are passed by name, and options collects other names in a fresh dict. Use a bare
 `f(*items, **options)`. Named argument keys are strings and each name may occur once.
 Build collections with `[*items]`, `(*items,)`, `{*items}` and `{**options}`.
 A later dictionary entry replaces an earlier value for the same key.
+Merge two dictionaries with `defaults | overrides`. To update the original, use
+`defaults |= changes`, where changes can also be an iterable of key/value pairs.
 Matrix multiplication with `@` is unavailable here.
 Defaults are evaluated once when def executes; a forward call must supply any defaults not yet initialized.
 `dict(color="red", width=2)` also accepts named items.

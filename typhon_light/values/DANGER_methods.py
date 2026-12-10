@@ -499,20 +499,14 @@ def _d_update(serotonin, d, *a):
     if not a:
         return None                           # без аргументов — пустое обновление, как в Python
     _need_args("update", a, 1)
-    other = a[0]
-    if not isinstance(other, ddict.TyphonDict):
-        _type_error("update() argument must be a dict, not %s" % ops.type_name(other))
-    for k, v in ddict.iter_pairs(other):
-        ops.check_dict_key(serotonin, k)
-        ops.stress_traverse(serotonin, v, 1)
-        ddict.__safe__set__(d, k, v)
+    ops.update_dict(serotonin, d, a[0])
     return None
 
 def _d_clear(serotonin, d, *a):
     _need_args("clear", a, 0); serotonin.stress(1); ddict.clear(d); return None
 
 def _d_copy(serotonin, d, *a):
-    _need_args("copy", a, 0); ops.stress_traverse(serotonin, d, 0); return ddict.new(serotonin, ddict.iter_pairs(d))
+    _need_args("copy", a, 0); ops.stress_traverse(serotonin, d, 0); return ddict.shallow_copy(d)
 
 def _d_setdefault(serotonin, d, *a):
     if len(a) not in (1, 2):

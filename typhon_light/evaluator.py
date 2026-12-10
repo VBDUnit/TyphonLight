@@ -680,13 +680,11 @@ class Evaluator:
         return None
 
     def _exec_augassign(self, stmt):
-        base = stmt.op[:-1]                        # "+=" → "+"
-        value = self.eval_node(stmt.value)
         target = stmt.target
         if isinstance(target, ast.Name):           # цель вычисляется ОДИН раз
             cur = self._name(target)
             # запись — как у обычного присваивания: внутри функции с `global` идёт наружу
-            self._assign_to(target, self._augment(base, cur, value))
+            self._assign_to(target, self._augmented_value(stmt, cur))
             return None
         if isinstance(target, ast.Subscript):
             container = self.eval_node(target.value)
@@ -695,18 +693,25 @@ class Evaluator:
                                   "augmented slice assignment is restricted", target.pos)
             key = self.eval_node(target.index)     # индекс — тоже один раз (читаем и пишем по нему)
             cur = ops.get_item(self.serotonin, container, key)
-            ops.set_item(self.serotonin, container, key, self._augment(base, cur, value))
+            ops.set_item(self.serotonin, container, key, self._augmented_value(stmt, cur))
             return None
         if isinstance(target, ast.Attribute):
             obj = self.eval_node(target.value)                  # объект вычисляется ОДИН раз
             getter = ops.resolve_member_read(self.serotonin, obj, target.attr)   # нужен и читаемый,
             cur = getter(self.serotonin)
+            updated = self._augmented_value(stmt, cur)
             setter = ops.resolve_member_write(self.serotonin, obj, target.attr)  # и записываемый
-            setter(self.serotonin, self._augment(base, cur, value))
+            setter(self.serotonin, updated)
             return None
         raise TyphonError(ErrorKind.SYNTAX, "illegal expression for augmented assignment", target.pos)
 
-    def _augment(self, base, cur, value):
+    def _augmented_value(self, stmt, cur):
+        # The target has already been resolved and read. Evaluate the RHS exactly once.
+        self.serotonin.stress(1)
+        value = self.eval_node(stmt.value)
+        base = stmt.op[:-1]
+        if base == "|":
+            return ops.in_place_or(self.serotonin, cur, value)
         # выбор по СТРОКЕ оператора, не по типу значения; список-vs-нет решается внутри ops
         if base == "+":
             return ops.in_place_add(self.serotonin, cur, value)

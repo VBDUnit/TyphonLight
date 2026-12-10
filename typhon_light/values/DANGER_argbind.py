@@ -44,7 +44,13 @@ def kw_only(name, default):
     return (name, _KEYWORD_ONLY, False, default)
 
 
-def _type_error(msg):
+def _type_error(serotonin, template, *arguments):
+    # A guest function or parameter name can be much longer than the fixed diagnostic.
+    serotonin.stress(1)
+    for argument in arguments:
+        if isinstance(argument, str):
+            serotonin.stress(len(argument))
+    msg = template % arguments
     raise TyphonError(ErrorKind.TYPE, msg, guest_type='TypeError')
 
 
@@ -71,18 +77,17 @@ def bind(serotonin, method_name, spec, args, kwargs, *, fill_defaults=False, ext
     serotonin.stress(len(kwargs))                        # именованные — отдельно   # самозаряд ∝ числу аргументов (kwargs — гостевые)
     if spec is None:
         if kwargs:
-            _type_error("%r takes no keyword arguments" % method_name)
+            _type_error(serotonin, "%r takes no keyword arguments", method_name)
         return tuple(args)
 
     n = len(spec)
     serotonin.stress(n)  # слоты и обход сигнатуры — до выделения
     for i in range(min(n, len(args))):
         if spec[i][1] is _KEYWORD_ONLY:
-            _type_error("%s() takes at most %d positional arguments but %d were given"
-                        % (method_name, i, len(args)))
+            _type_error(serotonin, "%s() takes at most %d positional arguments but %d were given",
+                        method_name, i, len(args))
     if len(args) > n:
-        _type_error("%s() got %d positional arguments, but takes at most %d"
-                    % (method_name, len(args), n))
+        _type_error(serotonin, "%s() got %d positional arguments, but takes at most %d", method_name, len(args), n)
 
     slots = [_UNSET] * n
     for i in range(len(args)):
@@ -102,9 +107,9 @@ def bind(serotonin, method_name, spec, args, kwargs, *, fill_defaults=False, ext
             if extra_keywords is not None:
                 ddict.__safe__set__(extra_keywords, key, val)
                 continue
-            _type_error("%s() got an unexpected keyword argument %r" % (method_name, key))
+            _type_error(serotonin, "%s() got an unexpected keyword argument %r", method_name, key)
         if slots[idx] is not _UNSET:
-            _type_error("%s() got multiple values for argument %r" % (method_name, key))
+            _type_error(serotonin, "%s() got multiple values for argument %r", method_name, key)
         slots[idx] = val
 
     last = -1
@@ -114,8 +119,8 @@ def bind(serotonin, method_name, spec, args, kwargs, *, fill_defaults=False, ext
             last = i
         elif required:
             if _kw_ok is _KEYWORD_ONLY:
-                _type_error("%s() missing required keyword-only argument %r" % (method_name, name))
-            _type_error("%s() missing required argument %r" % (method_name, name))
+                _type_error(serotonin, "%s() missing required keyword-only argument %r", method_name, name)
+            _type_error(serotonin, "%s() missing required argument %r", method_name, name)
 
     out = []
     for i in range(n if fill_defaults else last + 1):
@@ -152,6 +157,7 @@ def bind_function(serotonin, definition, defaults, args, kwargs):
     for value in values:
         serotonin.stress(1)
         if value is _PENDING_DEFAULT:
+            serotonin.stress(len(definition.name))
             raise TyphonError(ErrorKind.NAME,
                               "default arguments of %s are not initialized; execute its def first "
                               "or pass every argument explicitly" % definition.name, guest_type='NameError')

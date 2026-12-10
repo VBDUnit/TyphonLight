@@ -521,17 +521,7 @@ def _b_dict(ev, args, kwargs):
     s.stress(1)
     result = ops.make_dict(s, [])
     if args:
-        if isinstance(args[0], ddict.TyphonDict):
-            for key, value in ddict.iter_pairs(args[0]):
-                s.stress(1)
-                ddict.__safe__set__(result, key, value)
-        else:
-            for it in ops.iter_elements(s, args[0]):
-                s.stress(1)
-                kv = list(ops.iter_elements(s, it))
-                if len(kv) != 2:
-                    _value_err("dictionary update sequence element has length other than 2")
-                ddict.__safe__set__(result, kv[0], kv[1])
+        ops.update_dict(s, result, args[0])
     for key, value in kwargs.items():
         s.stress(1)
         s.stress(len(key))

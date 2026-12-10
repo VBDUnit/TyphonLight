@@ -358,7 +358,7 @@ def make_tuple(serotonin, elements):
 _KEY_SCALARS = (bool, int, float, str, bytes, Dec, type(None))
 
 
-def check_dict_key(serotonin, key):
+def check_dict_key(serotonin, key, level=0):
     """Проверить, что значение допустимо как ключ словаря, и списать стресс за его хэширование.
 
     Допустимы только скаляры и кортежи (рекурсивно из допустимых ключей). Список, словарь и множество
@@ -369,11 +369,11 @@ def check_dict_key(serotonin, key):
     Проверка идёт БЕЛЫМ СПИСКОМ: неизвестный тип отвергается по умолчанию. Это согласует
     хэшируемость с её последствиями — `hash()` такого значения и раньше давал честный отказ,
     а ключом оно проходило."""
-    serotonin.stress(1)                          # самозаряд слоя (≥1, не полагаемся на stress_traverse)
+    serotonin.stress(depth_cost(level))           # charge the descent before touching a nested key
     if isinstance(key, tuple):
         # кортеж допустим, если все его элементы — допустимые ключи (рекурсивно)
         for sub in key:
-            check_dict_key(serotonin, sub)
+            check_dict_key(serotonin, sub, level + 1)
     elif not isinstance(key, _KEY_SCALARS):
         _type_error("unhashable type: '%s'" % type_name(key))
     elif isinstance(key, Dec) and key.is_snan():
@@ -781,7 +781,60 @@ def bit_and(serotonin, a, b):
     return x & y
 
 
+def _update_pair(serotonin, pair, index):
+    serotonin.stress(1)
+    if isinstance(pair, (list, tuple, str, bytes)):
+        size = len(pair)
+        if size == 2:
+            return pair
+    else:
+        # A pair may itself be an iterator. Consume it once, retaining at most two values.
+        size = 0
+        items = []
+        for element in iter_stream(serotonin, pair):
+            serotonin.stress_magnitude(size, 10)
+            if size < 2:
+                items.append(element)
+            size += 1
+        if size == 2:
+            return items
+    raise _err(ErrorKind.VALUE, "dictionary update sequence element #%d has length %d; 2 is required"
+               % (index, size))
+
+
+def update_dict(serotonin, target, source):
+    """Insert through the guest dictionary in order, committing one valid pair at a time."""
+    serotonin.stress(1)
+    if source is target:
+        return
+    if isinstance(source, ddict.TyphonDict):
+        pairs = ddict.iter_pairs(source)
+    else:
+        pairs = iter_stream(serotonin, source)
+    for index, pair in enumerate(pairs):
+        serotonin.stress_magnitude(index, 10)
+        key, value = _update_pair(serotonin, pair, index)
+        check_dict_key(serotonin, key)
+        stress_traverse(serotonin, value, 1)
+        ddict.__safe__set__(target, key, value)
+
+
+def in_place_or(serotonin, left, right):
+    serotonin.stress(1)
+    if isinstance(left, ddict.TyphonDict):
+        update_dict(serotonin, left, right)
+        return left
+    return bit_or(serotonin, left, right)
+
+
 def bit_or(serotonin, a, b):
+    if isinstance(a, ddict.TyphonDict) or isinstance(b, ddict.TyphonDict):
+        serotonin.stress(1)
+        if not (isinstance(a, ddict.TyphonDict) and isinstance(b, ddict.TyphonDict)):
+            _type_error("unsupported operand type(s) for |: '%s' and '%s'" % (type_name(a), type_name(b)))
+        result = ddict.shallow_copy(a)
+        update_dict(serotonin, result, b)
+        return result
     if isinstance(a, sv.TyphonSet) or isinstance(b, sv.TyphonSet):
         _need_both_sets(a, b, "|"); return _set_union(serotonin, a, b)
     x, y = _require_int(a, "|"), _require_int(b, "|")
