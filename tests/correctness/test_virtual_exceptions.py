@@ -153,7 +153,7 @@ class ExceptionStressBoundaries(unittest.TestCase):
         self.assertEqual(run('try:\n math.log(3,1)\nexcept ZeroDivisionError:\n x=1\nx'),1)
 
     def test_ordinary_error_does_not_allow_forbidden_side_paths(self):
-        for source in ['x=[]\nx[:]=[]','getattr([],"append")','m=[].append','ValueError().args = ()']:
+        for source in ['x=[]\nx[:]=[getattr(x, "__class__")]','getattr([],"append")','m=[].append','ValueError().args = ()']:
             s=Serotonin(100000);ev=Evaluator(s)
             code='events=[]\ntry:\n'+''.join(' '+line+'\n' for line in source.splitlines())+'except BaseException:\n events.append(1)\nfinally:\n events.append(2)'
             with self.subTest(source=source),self.assertRaises(TyphonError):ev.run(parse(s,tokenize(s,code)))

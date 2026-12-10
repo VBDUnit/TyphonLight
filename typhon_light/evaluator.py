@@ -292,10 +292,7 @@ class Evaluator:
             container = self.eval_node(цель.value)
             index = цель.index
             if isinstance(index, ast.Slice):
-                start = self.eval_node(index.lower) if index.lower is not None else None
-                stop = self.eval_node(index.upper) if index.upper is not None else None
-                step = self.eval_node(index.step) if index.step is not None else None
-                ops.del_slice(self.serotonin, container, start, stop, step)
+                ops.del_slice(self.serotonin, container, *self._границы_среза(index))
                 return
             ops.del_item(self.serotonin, container, self.eval_node(index))
             return
@@ -689,9 +686,12 @@ class Evaluator:
         if isinstance(target, ast.Subscript):
             container = self.eval_node(target.value)
             if isinstance(target.index, ast.Slice):
-                raise TyphonError(ErrorKind.TYPE,
-                                  "augmented slice assignment is restricted", target.pos)
-            key = self.eval_node(target.index)     # индекс — тоже один раз (читаем и пишем по нему)
+                bounds = self._границы_среза(target.index)
+                cur = ops.get_slice(self.serotonin, container, *bounds)
+                updated = self._augmented_value(stmt, cur)
+                ops.set_slice(self.serotonin, container, *bounds, updated)
+                return None
+            key = self.eval_node(target.index)
             cur = ops.get_item(self.serotonin, container, key)
             ops.set_item(self.serotonin, container, key, self._augmented_value(stmt, cur))
             return None
@@ -745,7 +745,8 @@ class Evaluator:
         if isinstance(target, ast.Subscript):
             container = self.eval_node(target.value)
             if isinstance(target.index, ast.Slice):
-                raise TyphonError(ErrorKind.TYPE, "slice assignment is restricted", target.pos)
+                ops.set_slice(self.serotonin, container, *self._границы_среза(target.index), value)
+                return
             key = self.eval_node(target.index)
             ops.set_item(self.serotonin, container, key, value)
             return
@@ -1104,14 +1105,18 @@ class Evaluator:
                 pairs.append((self.eval_node(key), self.eval_node(value)))
         return ops.make_dict(self.serotonin, pairs)
 
+    def _границы_среза(self, index):
+        self.serotonin.stress(1)
+        start = self.eval_node(index.lower) if index.lower is not None else None
+        stop = self.eval_node(index.upper) if index.upper is not None else None
+        step = self.eval_node(index.step) if index.step is not None else None
+        return start, stop, step
+
     def _subscript(self, node):
         container = self.eval_node(node.value)
         index = node.index
         if isinstance(index, ast.Slice):
-            start = self.eval_node(index.lower) if index.lower is not None else None
-            stop = self.eval_node(index.upper) if index.upper is not None else None
-            step = self.eval_node(index.step) if index.step is not None else None
-            return ops.get_slice(self.serotonin, container, start, stop, step)
+            return ops.get_slice(self.serotonin, container, *self._границы_среза(index))
         key = self.eval_node(index)
         return ops.get_item(self.serotonin, container, key)
 

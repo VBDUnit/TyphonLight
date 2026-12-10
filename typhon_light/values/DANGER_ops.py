@@ -32,8 +32,9 @@
 
 import decimal as _питон_decimal
 
+from sys import maxsize
 from ..errors import TyphonError, ErrorKind
-from ..config import depth_cost
+from ..config import ITERATION_BITS, depth_cost
 from ..serotonin import stress_square
 from . import DANGER_decimal as dv
 from .DANGER_decimal import Dec
@@ -792,7 +793,7 @@ def _update_pair(serotonin, pair, index):
         size = 0
         items = []
         for element in iter_stream(serotonin, pair):
-            serotonin.stress_magnitude(size, 10)
+            serotonin.stress_magnitude(size, ITERATION_BITS)
             if size < 2:
                 items.append(element)
             size += 1
@@ -812,7 +813,7 @@ def update_dict(serotonin, target, source):
     else:
         pairs = iter_stream(serotonin, source)
     for index, pair in enumerate(pairs):
-        serotonin.stress_magnitude(index, 10)
+        serotonin.stress_magnitude(index, ITERATION_BITS)
         key, value = _update_pair(serotonin, pair, index)
         check_dict_key(serotonin, key)
         stress_traverse(serotonin, value, 1)
@@ -1294,34 +1295,58 @@ def del_slice(serotonin, seq, start, stop, step):
     serotonin.stress(1)
     if not isinstance(seq, list):
         _нет_удаления(seq)
-    for val in (start, stop, step):
-        if val is not None and (isinstance(val, bool) or not isinstance(val, int)):
-            _type_error("slice indices must be integers or None, not '%s'" % type_name(val))
-    if step == 0:
-        _err_value("slice step cannot be zero")
-    sl = slice(start, stop, step)
+    sl = _builtin_slice(serotonin, start, stop, step)
     позиции = range(*sl.indices(len(seq)))
     if len(позиции):
         _плата_за_хвост(serotonin, len(seq) - min(позиции[0], позиции[-1]))
     del seq[sl]
 
 
+def _builtin_slice(serotonin, start, stop, step):
+    serotonin.stress(1)
+    if isinstance(step, int) and step == 0:
+        _err_value("slice step cannot be zero")
+    for bound in (step, start, stop):
+        if bound is not None:
+            if not isinstance(bound, int):
+                _type_error("slice indices must be integers or None, not '%s'" % type_name(bound))
+            serotonin.stress_magnitude(int(bound), _ЭЛЕМЕНТЫ_БИТ)
+    return slice(start, stop, step)
+
+
 def get_slice(serotonin, seq, start, stop, step):
+    serotonin.stress(1)
     if not isinstance(seq, (list, tuple, str, bytes)):
         _type_error("'%s' object is not subscriptable" % type_name(seq))
-    for val in (start, stop, step):
-        if val is not None and (isinstance(val, bool) or not isinstance(val, int)):
-            # Python называет ТИП значения, а не имя границы. Прежняя версия подставляла
-            # «начало/конец/шаг» — после перевода шаблона вышло бы «not начало».
-            _type_error("slice indices must be integers or None, not '%s'" % type_name(val))
-    if step == 0:
-        _err_value("slice step cannot be zero")
-    sl = slice(start, stop, step)
-    length = len(range(*sl.indices(len(seq))))   # размер результата без построения
-    serotonin.stress(1)
+    sl = _builtin_slice(serotonin, start, stop, step)
+    length = len(range(*sl.indices(len(seq))))
     serotonin.stress_magnitude(length, _ЭЛЕМЕНТЫ_БИТ)
     serotonin.stress(length)
     return seq[sl]
+
+
+def set_slice(serotonin, seq, start, stop, step, value):
+    """Snapshot the replacement, then pay for writeback before touching the destination."""
+    serotonin.stress(1)
+    if not isinstance(seq, list):
+        _type_error("'%s' object does not support item assignment" % type_name(seq))
+    sl = _builtin_slice(serotonin, start, stop, step)
+    replacement = iter_elements(serotonin, value)
+    for item in replacement:
+        stress_traverse(serotonin, item, 1)
+    positions = range(*sl.indices(len(seq)))
+    removed = len(positions)
+    added = len(replacement)
+    if positions.step != 1 and added != removed:
+        _err_value("attempt to assign sequence of size %d to extended slice of size %d" % (added, removed))
+    serotonin.stress_magnitude(len(seq) - removed + added, _ЭЛЕМЕНТЫ_БИТ)
+    serotonin.stress(removed)  # displaced references and the native recycle buffer
+    serotonin.stress(added)
+    if removed != added:
+        # A reversed pair of bounds with step one inserts at start.
+        serotonin.stress(len(seq) - positions.start - removed)
+    seq[sl] = replacement
+
 
 
 # ───────────────────────── доступ к методам («точка») ─────────────────────────
@@ -1408,14 +1433,17 @@ def resolve_member_write(serotonin, value, name):
 # ───────────────────────── операции в поддержку интерпретатора ─────────────────────────
 
 def in_place_add(serotonin, a, b):
-    """`a += b`. Список — расширить НА МЕСТЕ (тот же объект, общие имена видят изменение)
-    элементами b (список/кортеж); иначе — обычное новое значение (= add).
-    Стресс за список — только за добавляемую часть b (extend не копирует a)."""
+    """List += keeps the receiver, including any prefix obtained before an iteration error."""
     if isinstance(a, list):
-        if not isinstance(b, (list, tuple)):
-            _type_error("can only concatenate list or tuple (not \"%s\") to list" % type_name(b))
-        stress_traverse(serotonin, b, 0)
-        a.extend(b)
+        serotonin.stress(1)
+        if isinstance(b, (list, tuple)):
+            stress_traverse(serotonin, b, 0)
+            a.extend(b)
+        else:
+            for index, item in enumerate(iter_stream(serotonin, b)):
+                serotonin.stress_magnitude(index, ITERATION_BITS)
+                stress_traverse(serotonin, item, 1)
+                a.append(item)
         return a
     return add(serotonin, a, b)
 
@@ -1424,18 +1452,36 @@ def in_place_mul(serotonin, a, b):
     """`a *= b`. Список — повторить содержимое НА МЕСТЕ b раз (тот же объект); иначе — обычное
     новое значение (= mul). Стресс за список — как в _repeat_seq (1 + b обходов содержимого)."""
     if isinstance(a, list):
-        if isinstance(b, bool) or not isinstance(b, int):
-            _type_error("can't multiply sequence by non-int of type '%s'" % type_name(b))
-        if b <= 0:
-            serotonin.stress(1)
-            a *= b                       # b <= 0 → список становится пустым, на месте
-            return a
         serotonin.stress(1)
+        if not isinstance(b, int):
+            _type_error("can't multiply sequence by non-int of type '%s'" % type_name(b))
+        b = int(b)
+        serotonin.stress_magnitude(b, _ПОВТОР_БИТ)
+        if b > maxsize or b < -maxsize - 1:
+            raise TyphonError(ErrorKind.VALUE, "cannot fit 'int' into an index-sized integer",
+                              guest_type="OverflowError")
+        if b <= 0:
+            serotonin.stress(len(a))
+            a.clear()
+            return a
+        if not a:
+            return a
+        serotonin.stress(b)
         for _ in range(b):
-            stress_traverse(serotonin, a, 0)  # оценка размера результата ДО построения
+            stress_traverse(serotonin, a, 0)
         a *= b
         return a
     return mul(serotonin, a, b)
+
+
+def _snapshot_stream(serotonin, stream):
+    """Materialize an unknown-length guest stream without using a host length hint."""
+    serotonin.stress(1)
+    result = []
+    for item in stream:
+        serotonin.stress_magnitude(len(result), ITERATION_BITS)
+        result.append(item)
+    return result
 
 
 def iter_elements(serotonin, value, контекст=None):
@@ -1471,7 +1517,7 @@ def iter_elements(serotonin, value, контекст=None):
     if isinstance(value, sv.TyphonSet):
         return sv.iter_items(value)
     if isinstance(value, _lazy.LazySeq):
-        return list(value.stream(serotonin))     # материализуем поток (нужен снимок: распаковка, list(), sum()…)
+        return _snapshot_stream(serotonin, value.stream(serotonin))     # материализуем поток (нужен снимок: распаковка, list(), sum()…)
     _не_перечисляемое(value, контекст)
 
 

@@ -293,9 +293,9 @@ class TestStmtErrors(unittest.TestCase):
         with self.assertRaises(TyphonError) as cm:
             run("break")
         self.assertEqual(cm.exception.kind, ErrorKind.SYNTAX)
-    def test_slice_assign_rejected(self):
-        with self.assertRaises(TyphonError):
-            run("lst = [1, 2, 3]\nlst[0:2] = [9]")
+    def test_slice_assignment_resizes_list(self):
+        self.assertEqual(run("lst = [1, 2, 3]\nlst[0:2] = [9]\nlst"), [9, 3])
+
     def test_for_non_iterable(self):
         with self.assertRaises(TyphonError) as cm:
             run("for x in 5:\n    pass")

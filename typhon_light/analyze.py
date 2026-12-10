@@ -120,6 +120,8 @@ class _NameWalker:
         if node is None:
             return
         if isinstance(node, list):
+            # Literal pieces and absent defaults are visited without entering an AST node.
+            self.serotonin.stress(len(node))
             for item in node:
                 self.walk(item, store, level)
             return
@@ -159,6 +161,7 @@ class _NameWalker:
         if t == "FunctionDef":              # def имя(параметры): тело
             # Имя функции — НЕ переменная: его нельзя прочитать или присвоить, только
             # вызвать. Поэтому оно не идёт ни в reads, ни в assigns, а живёт отдельно.
+            self.serotonin.stress(len(node.name))
             self.functions[node.name] = len(node.params)
             self.walk(node.defaults, False, deeper)
             # Параметры и всё, что присваивается в теле, — локальные. Без этого разделения
@@ -168,18 +171,26 @@ class _NameWalker:
             вложенный.walk(node.body, False, deeper)
             глобальные = _собрать_global(self.serotonin, node.body)
             self.serotonin.stress(len(node.params))
+            for name in node.params:
+                self.serotonin.stress(len(name))
+            self.serotonin.stress(len(вложенный.assigns))
             локальные = (set(node.params) | (вложенный.assigns - глобальные))
             for collector in (node.vararg, node.kwarg):
                 if collector is not None:
                     self.serotonin.stress(len(collector))
                     локальные.add(collector)
+            self.serotonin.stress(len(локальные))
             self.locals |= локальные
+            self.serotonin.stress(len(вложенный.functions))
             self.functions.update(вложенный.functions)
             self.uses_dynamic = self.uses_dynamic or вложенный.uses_dynamic
             # Наружу отдаём только то, что тело берёт ИЗВНЕ: чтения минус локальные.
+            self.serotonin.stress(len(вложенный.reads))
             self.reads |= (вложенный.reads - локальные)
             # Присваивания через `global` — настоящие внешние записи.
+            self.serotonin.stress(len(вложенный.assigns))
             self.assigns |= (вложенный.assigns & глобальные)
+            self.serotonin.stress(len(вложенный.locals))
             self.locals |= (вложенный.locals - глобальные)
             return
 
