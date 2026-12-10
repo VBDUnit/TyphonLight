@@ -847,6 +847,12 @@ class Evaluator:
                 pieces.append(part)
             else:                                      # FormattedValue
                 pieces.append(self._formatted_value(part))
+        size = 0
+        for piece in pieces:
+            self.serotonin.stress(1)
+            size += len(piece)
+        self.serotonin.stress_magnitude(size, 25)
+        self.serotonin.stress(size)
         return "".join(pieces)
 
     def _formatted_value(self, node):
