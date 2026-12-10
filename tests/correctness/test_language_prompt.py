@@ -246,7 +246,7 @@ class ПодачаКакУHeavy(unittest.TestCase):
 
     def test_blocked_texts_carry_no_forbidden_words(self):
         # Отказы, которые агент получает чаще всего, — через тот же список слов.
-        for код in ("import os", "lambda: 1", "raise 1", "for x in []:\n    pass\nelse:\n    pass",
+        for код in ("import os", "lambda: 1", "raise 1", "for x in []:\n    pass\nelse:\n    continue",
                     "x = true", "x = null", "Decimal('NaN5')", "isinstance(1, 'int')"):
             with self.subTest(код=код):
                 r = прогон(код, 1_000_000)

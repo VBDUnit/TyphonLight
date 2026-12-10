@@ -59,6 +59,8 @@ def _собрать_global(serotonin, тело):
                     обойти(handler.body, level + 1)
             elif isinstance(узел, (ast.While, ast.For)):
                 обойти(узел.body, level + 1)
+                if узел.orelse:
+                    обойти(узел.orelse, level + 1)
     обойти(тело)
     return найденные
 
@@ -213,6 +215,8 @@ class _NameWalker:
             self.walk(node.iter, False, deeper)
             self.walk(node.target, True, deeper)
             self.walk(node.body, False, deeper)
+            if node.orelse:
+                self.walk(node.orelse, False, deeper)
             return
 
         if t == "Comprehension":            # for target in iter [if ...] — переменная-цель локальная

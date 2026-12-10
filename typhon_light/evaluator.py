@@ -484,8 +484,12 @@ class Evaluator:
                 elif isinstance(узел, ast.For):
                     self._collect_target_names(узел.target, найденные)
                     обойти(узел.body, level + 1)
+                    if узел.orelse:
+                        обойти(узел.orelse, level + 1)
                 elif isinstance(узел, ast.While):
                     обойти(узел.body, level + 1)
+                    if узел.orelse:
+                        обойти(узел.orelse, level + 1)
                 elif isinstance(узел, ast.If):
                     обойти(узел.body, level + 1); обойти(узел.orelse, level + 1)
                 elif isinstance(узел, ast.Try):
@@ -667,6 +671,8 @@ class Evaluator:
                 break
             except _Continue:
                 continue
+        else:
+            self._exec_block(stmt.orelse)
         return None
 
     def _exec_for(self, stmt):
@@ -679,6 +685,8 @@ class Evaluator:
                 break
             except _Continue:
                 continue
+        else:
+            self._exec_block(stmt.orelse)
         return None
 
     def _exec_assign(self, stmt):

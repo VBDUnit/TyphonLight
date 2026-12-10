@@ -55,10 +55,10 @@ class If(Node):
     _fields = ("test", "body", "orelse")  # body, orelse — списки инструкций (orelse может быть пуст)
 
 class While(Node):
-    _fields = ("test", "body")
+    _fields = ("test", "body", "orelse")
 
 class For(Node):
-    _fields = ("target", "iter", "body")  # target — Name или Tuple имён
+    _fields = ("target", "iter", "body", "orelse")  # target — Name или Tuple имён
 
 class FunctionDef(Node):
     """Объявление подпрограммы.
