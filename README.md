@@ -52,12 +52,20 @@ assert result.ok, result.error
 print(result.value)  # ['1', '22']
 ```
 
-## Resource limits and documentation
+## How Typhon limits resource use
 
-The work budget (`serotonin`) is charged before operations. A script that exhausts its budget stops. Runs use a worker process by default, with host-side memory and time limits. See the reference for platform behavior and language differences.
+An untrusted script can tie up a CPU with an endless loop or exhaust memory with a single expensive operation. Typhon estimates the cost of work up front. Before each run, the host sets a supply of serotonin (`serotonin`), the interpreter’s “calming hormone”. This is one work budget shared across all stages, from source text to result.
+
+The lexer spends serotonin as it reads characters and emits tokens, the parser as it builds the syntax tree, and the interpreter as it evaluates expressions and executes each loop iteration. Each such step costs at least one unit. Typhon calls this charge *stress*. The charge increases with the potential cost of the operation. For example, parsing an expression costs more as its nesting gets deeper. If the remaining budget cannot cover a step, Typhon stops the run before taking that step.
+
+By default, the script runs in a separate worker process. The reference describes the additional host-side memory and time limits and how they vary by platform.
+
+## Reference
 
 - `typhon.get_language_prompt()` returns the supported language and built-ins for a script author or language model.
 - [Typhon.md](Typhon.md) describes the language, TyphonRegex, host interface, worker processes, errors, and API in Russian.
+
+## Tests
 
 Run the test suite from the repository root.
 
