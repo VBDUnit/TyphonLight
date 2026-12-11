@@ -65,6 +65,14 @@ print(result.value)  # ['1', '22']
 - `typhon.get_language_prompt()` возвращает описание доступного языка и встроенных функций для автора скрипта или языковой модели.
 - [Typhon.md](Typhon.md) описывает язык, TyphonRegex, интерфейс хоста, процессы-исполнители, ошибки и API.
 
+После установки через pip файлы `README.md`, `README_RU.md` и `Typhon.md` доступны через стандартную библиотеку Python.
+
+```python
+from importlib.resources import files
+
+reference = files("typhon_light").joinpath("docs", "Typhon.md").read_text(encoding="utf-8")
+```
+
 ## Тесты
 
 Из корня репозитория выполните

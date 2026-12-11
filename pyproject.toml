@@ -1,0 +1,33 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "typhonlight"
+dynamic = ["version"]
+description = "A zero-dependency interpreter for a sandboxed subset of Python"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Dmitry Moskvin (VBDUnit)" }]
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/VBDUnit/TyphonLight"
+Documentation = "https://github.com/VBDUnit/TyphonLight/blob/main/Typhon.md"
+
+[tool.hatch.version]
+path = "typhon_light/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+only-include = ["typhon_light", "tests", "README.md", "README_RU.md", "Typhon.md", "LICENSE", "pyproject.toml"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["typhon_light"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"README.md" = "typhon_light/docs/README.md"
+"README_RU.md" = "typhon_light/docs/README_RU.md"
+"Typhon.md" = "typhon_light/docs/Typhon.md"
+"LICENSE" = "typhon_light/docs/LICENSE"

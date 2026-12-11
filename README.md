@@ -65,6 +65,14 @@ By default, the script runs in a separate worker process. The reference describe
 - `typhon.get_language_prompt()` returns the supported language and built-ins for a script author or language model.
 - [Typhon.md](Typhon.md) describes the language, TyphonRegex, host interface, worker processes, errors, and API in Russian.
 
+After installation with pip, use the Python standard library to read the bundled `README.md`, `README_RU.md`, and `Typhon.md` files.
+
+```python
+from importlib.resources import files
+
+reference = files("typhon_light").joinpath("docs", "Typhon.md").read_text(encoding="utf-8")
+```
+
 ## Tests
 
 Run the test suite from the repository root.
